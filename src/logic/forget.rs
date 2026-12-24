@@ -40,6 +40,11 @@ pub fn scrub(bytes: &[u8], target: u128, keep_at: Option<u64>) -> Vec<u8> {
             Ok(Entry::Punish(p)) if gone.contains(&p.id) => {}
             Ok(Entry::Lift { id, .. } | Entry::Told { id }) if gone.contains(&id) => {}
             Ok(entry @ Entry::Name { target: t, .. }) if t == target => name = Some(entry),
+            // A punishment given after a rename has the newer name.
+            Ok(Entry::Punish(p)) if p.target == target => {
+                name = None;
+                out.extend_from_slice(part);
+            }
             _ => out.extend_from_slice(part),
         }
     }
@@ -76,8 +81,8 @@ mod tests {
             Entry::Punish(punishment(1, Kind::Ban, 7, None)),
             Entry::Lift { id: 1, lift },
             Entry::Punish(punishment(2, Kind::Warning, 7, Some(3000))),
-            name(7),
             Entry::Punish(punishment(3, Kind::Mute, 7, None)),
+            name(7),
             Entry::Punish(punishment(4, Kind::Kick, 8, None)),
             name(8),
         ]
