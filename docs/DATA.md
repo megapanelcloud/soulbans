@@ -25,7 +25,8 @@ It then
 
 While this lasts, nothing is taken from or removed from the server's ban list, except by lifting a
 ban. Bans given now are copied to the list at once, and everything recorded now is also kept in
-`data/lockdown.jsonl`. New punishments get ids far above the old ones, so that both fit together
+`data/lockdown.jsonl`, until the records are sound again. If that file has unreadable lines, it is
+then kept as `lockdown.damaged-<time>.jsonl` and no longer read. New punishments get ids far above the old ones, so that both fit together
 later.
 
 To get out, repair the file (or put a backup in its place) and restart, or run
@@ -52,7 +53,8 @@ the server refuses these players even when the plugin is not loaded. The copy's 
   into the records with its end and reason and then replaced by a copy. Expired entries are
   removed.
 - A copy that is removed from the list without lifting the ban is put back, with a line in the
-  log that names the player.
+  log that names the player. More than 20 at once, as on the first start after 0.1.0, are only
+  counted.
 - IP bans (`banned-ips.json`) stay with the server.
 
 ## Removing the plugin

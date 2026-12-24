@@ -99,8 +99,10 @@ impl Journal {
         }
     }
 
-    /// Deletes the file; fine when there is none.
+    /// Deletes the file; fine when there is none. What is queued is written first, so that it
+    /// does not bring the file back.
     pub fn remove(&self) -> io::Result<()> {
+        self.flush()?;
         let _disk = self.disk.lock().unwrap_or_else(PoisonError::into_inner);
         match fs::remove_file(&self.path) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
@@ -113,9 +115,10 @@ impl Journal {
         let millis = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_millis());
+        let name = self.path.file_stem().unwrap_or_default().to_string_lossy();
         let copy = self
             .path
-            .with_file_name(format!("journal.damaged-{millis}.jsonl"));
+            .with_file_name(format!("{name}.damaged-{millis}.jsonl"));
         match fs::copy(&self.path, &copy) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             copied => copied?,

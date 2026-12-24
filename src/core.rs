@@ -33,6 +33,8 @@ pub struct Core {
     lockdown: AtomicBool,
     /// A look at the server's ban list is under way.
     pub syncing: AtomicBool,
+    /// The bans the list lacks have been counted in the log.
+    pub backlog: AtomicBool,
     /// The client language of players seen since the start.
     locales: Mutex<HashMap<u128, String>>,
     /// The players with a menu of this plugin open.
@@ -109,6 +111,7 @@ impl Core {
             book: Mutex::default(),
             lockdown: AtomicBool::new(false),
             syncing: AtomicBool::new(false),
+            backlog: AtomicBool::new(false),
             locales: Mutex::default(),
             menus: Mutex::default(),
         };
@@ -180,10 +183,14 @@ impl Core {
                 return;
             }
         };
-        let (held, bad) = lines::snapshots(&bytes);
+        let (held, _) = lines::snapshots(&bytes);
         let missing = restore(book, &held);
         // While the records are damaged they are kept apart.
         if self.in_lockdown() {
+            // The next line must not end up on a cut off one.
+            if !bytes.ends_with(b"\n") {
+                self.held.queue("\n");
+            }
             return;
         }
         for entry in &missing {
@@ -192,11 +199,24 @@ impl Core {
         if !self.flush() {
             return;
         }
-        if bad > 0 {
-            warn!("{path} stays: {bad} of its lines cannot be read");
-        } else if let Err(e) = self.held.remove() {
+        if let Err(e) = self.retire_held() {
             warn!("{path} cannot be removed: {e}");
         }
+    }
+
+    /// Puts the lockdown's records away once the journal has them. A file with unreadable lines
+    /// is kept under another name, where no later start takes it up again.
+    fn retire_held(&self) -> std::io::Result<()> {
+        let (_, bad) = lines::snapshots(&self.held.read()?);
+        if bad > 0
+            && let Some(copy) = self.held.back_up()?
+        {
+            warn!(
+                "{bad} lines of the lockdown's records cannot be read; the file is kept as {}",
+                copy.display()
+            );
+        }
+        self.held.remove()
     }
 
     /// Accepts that unreadable records are gone. `false` when there was nothing to accept.
@@ -218,7 +238,8 @@ impl Core {
         }
         *book = loaded.book;
         self.journal.flush()?;
-        self.held.remove()?;
+        self.held.flush()?;
+        self.retire_held()?;
         match copy {
             Some(copy) => warn!(
                 "continuing without the unreadable records; they are in {}",
@@ -340,12 +361,12 @@ fn read_texts(dir: &std::path::Path, language: &str) -> (Texts, Vec<String>) {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use crate::logic::book::tests::punishment;
     use crate::logic::book::{Actor, Kind, Lift};
 
-    fn folder(name: &str) -> PathBuf {
+    pub fn folder(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("soulbans-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("data")).unwrap();
@@ -444,6 +465,60 @@ mod tests {
         assert_nothing_is_lost(&core);
         assert!(!dir.join("data/lockdown.jsonl").exists());
         assert_nothing_is_lost(&Core::open(dir.clone()));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A damaged journal and a lockdown under which player 30 is banned, then `lockdown.jsonl`
+    /// as `spoil` leaves it.
+    fn spoilt_lockdown(name: &str, spoil: impl FnOnce(String) -> String) -> PathBuf {
+        let dir = folder(name);
+        let damaged = format!("{}{{broken\n", old_lines());
+        std::fs::write(dir.join("data/journal.jsonl"), damaged).unwrap();
+        let core = Arc::new(Core::open(dir.clone()));
+        ban(&core, 30);
+        let held = dir.join("data/lockdown.jsonl");
+        let text = std::fs::read_to_string(&held).unwrap();
+        std::fs::write(&held, spoil(text)).unwrap();
+        dir
+    }
+
+    fn put_backup(dir: &std::path::Path) {
+        std::fs::write(dir.join("data/journal.jsonl"), old_lines()).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_lockdown_file_is_put_away_and_does_not_act_again() {
+        let dir = spoilt_lockdown("held-damaged", |text| text + "{broken\n");
+        put_backup(&dir);
+        let core = Arc::new(Core::open(dir.clone()));
+        assert_eq!(banned(&core), [10, 20, 30]);
+        assert!(!dir.join("data/lockdown.jsonl").exists());
+        let names = std::fs::read_dir(dir.join("data")).unwrap();
+        let kept = names.filter_map(Result::ok).any(|f| {
+            f.file_name()
+                .to_string_lossy()
+                .starts_with("lockdown.damaged-")
+        });
+        assert!(kept);
+        // The backup once more: the ban of the lockdown does not come back from that file.
+        put_backup(&dir);
+        assert_eq!(banned(&Core::open(dir.clone())), [10, 20]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_record_after_a_cut_off_line_survives_a_backup() {
+        let dir = spoilt_lockdown("held-torn", |text| text[..text.len() / 2].to_owned());
+        let core = Arc::new(Core::open(dir.clone()));
+        core.change(|change| {
+            let id = change.book.next_id();
+            let mute = punishment(id, Kind::Mute, 40, None);
+            assert!(change.record(&Entry::Punish(mute)));
+        });
+        drop(core);
+        put_backup(&dir);
+        let core = Core::open(dir.clone());
+        assert!(core.book().longest(40, Kind::Mute, now()).is_some());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

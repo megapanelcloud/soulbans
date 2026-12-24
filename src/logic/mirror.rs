@@ -168,6 +168,48 @@ pub fn pass<T>(items: impl IntoIterator<Item = T>, stop: &AtomicBool, mut write:
     }
 }
 
+/// Milliseconds before a read of the list within which a lift may not have reached it yet.
+const LIFT_MARGIN: u64 = 2000;
+
+/// Whether what the list held for a player, as read at `read_at`, may be of a ban lifted since:
+/// taken over, it would ban again. The next pass reads anew.
+pub fn outdated(book: &Book, player: u128, read_at: u64) -> bool {
+    let since = read_at.saturating_sub(LIFT_MARGIN);
+    let lifted = |p: &Punishment| p.lifted.as_ref().is_some_and(|l| l.at >= since);
+    book.history(player)
+        .iter()
+        .any(|p| p.kind == Kind::Ban && lifted(p))
+}
+
+/// Missing bans named one by one in the log; more at once are only counted.
+const NAMED: usize = 20;
+
+/// What the log says about bans the list lacks.
+#[derive(Debug, PartialEq, Eq)]
+pub enum News {
+    Nothing,
+    Names,
+    Count(usize),
+}
+
+/// One summary for a long backlog: `counted` holds until nothing is missing.
+pub fn news(missing: usize, counted: &AtomicBool) -> News {
+    if missing == 0 {
+        counted.store(false, Ordering::Release);
+        return News::Nothing;
+    }
+    if missing <= NAMED {
+        return match counted.load(Ordering::Acquire) {
+            true => News::Nothing,
+            false => News::Names,
+        };
+    }
+    match counted.swap(true, Ordering::AcqRel) {
+        true => News::Nothing,
+        false => News::Count(missing),
+    }
+}
+
 /// How the list differs from the bans in force.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Difference<'a> {
@@ -315,6 +357,17 @@ mod tests {
             stop.store(written == 3, Ordering::Release);
         });
         assert_eq!(written, 3);
+    }
+
+    #[test]
+    fn a_long_backlog_is_counted_once() {
+        let counted = AtomicBool::new(false);
+        assert_eq!(news(NAMED, &counted), News::Names);
+        assert_eq!(news(3000, &counted), News::Count(3000));
+        assert_eq!(news(2800, &counted), News::Nothing);
+        assert_eq!(news(5, &counted), News::Nothing);
+        assert_eq!(news(0, &counted), News::Nothing);
+        assert_eq!(news(1, &counted), News::Names);
     }
 
     #[test]

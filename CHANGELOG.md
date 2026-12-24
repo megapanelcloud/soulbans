@@ -2,6 +2,17 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.1.3
+
+Fixes:
+
+- `/unban` is no longer undone while a long list from elsewhere is being taken over.
+- A `lockdown.jsonl` with unreadable lines is kept under another name once it has been read, so
+  that a later backup does not bring lifted punishments back.
+- A punishment recorded after a cut off line in `lockdown.jsonl` is no longer lost with it.
+- Filling the server's ban list, after an update from 0.1.0 for example, writes one line with the
+  number of bans to the log instead of one line per ban.
+
 ## 0.1.2
 
 Fixes:

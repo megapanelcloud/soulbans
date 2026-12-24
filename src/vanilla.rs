@@ -11,7 +11,7 @@ use soulshale_plugin::{OfflinePlayer, Owner, Result, Uuid, error, info, raw, sch
 
 use crate::core::{Core, now};
 use crate::logic::book::{Actor, Entry, Kind, Lift, Punishment};
-use crate::logic::mirror::{self, Import};
+use crate::logic::mirror::{self, Import, News};
 use crate::logic::vanilla::{Listed, read};
 
 /// Ticks a fresh ban waits before it is copied: its own ban screen has to arrive first, since
@@ -85,6 +85,7 @@ pub fn sync_soon(core: &Arc<Core>) {
 }
 
 fn bring_in_step(core: &Arc<Core>, skip_fresh: bool) -> Result<()> {
+    let read_at = now();
     let listed = listed()?;
     // While the records are damaged nothing is taken over or removed.
     if core.in_lockdown() {
@@ -98,7 +99,7 @@ fn bring_in_step(core: &Arc<Core>, skip_fresh: bool) -> Result<()> {
     }
     let taken = mirror::imports(&core.book(), &listed, now());
     if !taken.is_empty() {
-        import(core, &taken);
+        import(core, &taken, Some(read_at));
         // On disk before the list's entries are replaced: a crash loses no ban.
         if !core.flush() {
             return Ok(());
@@ -122,14 +123,26 @@ fn write(core: &Core, add: Vec<Punishment>, listed: &[Listed], skip_fresh: bool)
     let due = add
         .into_iter()
         .filter(|ban| now().saturating_sub(ban.at) >= KICK_TIME || !online(ban.target));
+    let due: Vec<Punishment> = due.collect();
+    // A ban of this run that is just being copied for the first time is no news.
+    let is_news = |ban: &Punishment| {
+        let old = ban.at < core.started || now().saturating_sub(ban.at) >= LAST_MOMENT;
+        old && !entries.contains(&ban.target)
+    };
+    let missing = due.iter().filter(|ban| is_news(ban)).count();
+    let news = mirror::news(missing, &core.backlog);
+    if let News::Count(count) = news {
+        info!(
+            "{count} bans in force are not on the server's ban list and are put there, up to \
+             200 every five seconds; /banlist shows them"
+        );
+    }
     mirror::pass(due, &core.stopping, |ban| {
         // Lifted since the pass began.
         if !core.book().get(ban.id).is_some_and(|p| p.is_active(now())) {
             return;
         }
-        // A ban of this run that is just being copied for the first time is no news.
-        let old = ban.at < core.started || now().saturating_sub(ban.at) >= LAST_MOMENT;
-        if old && !entries.contains(&ban.target) {
+        if news == News::Names && is_news(&ban) {
             info!(
                 "the ban of {0} was not on the server's ban list and is put there; to end it \
                  use /unban {0}",
@@ -213,7 +226,8 @@ pub fn take_over(core: &Arc<Core>, player: Uuid) {
     };
     let taken = mirror::imports_of(&core.book(), &listed, player.to_u128(), now());
     if !taken.is_empty() {
-        import(core, &taken);
+        // Whatever this takes over is lifted right after, so nothing is outdated.
+        import(core, &taken, None);
     }
 }
 
@@ -245,10 +259,14 @@ pub fn recover(core: &Arc<Core>) -> std::io::Result<bool> {
     Ok(true)
 }
 
-/// Records the listed bans in one step; one in force that lasts as long stays as it is.
-fn import(core: &Arc<Core>, taken: &[Import]) {
+/// Records the listed bans in one step; one in force that lasts as long stays as it is, and so
+/// does a lift made since the list was read at `read_at`.
+fn import(core: &Arc<Core>, taken: &[Import], read_at: Option<u64>) {
     core.change(|change| {
         for Import { ban, lost } in taken {
+            if read_at.is_some_and(|read| mirror::outdated(&change.book, ban.uuid, read)) {
+                continue;
+            }
             let at = now();
             let end = |until: Option<u64>| until.unwrap_or(u64::MAX);
             let by = Actor {
@@ -291,4 +309,45 @@ fn import(core: &Arc<Core>, taken: &[Import]) {
             }));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::tests::folder;
+
+    #[test]
+    fn a_lift_made_after_the_list_was_read_is_not_undone() {
+        let dir = folder("stale-list");
+        let core = Arc::new(Core::open(dir.clone()));
+        let entry = Listed {
+            uuid: 5,
+            name: "Gina".to_owned(),
+            source: "Server".to_owned(),
+            until: None,
+            reason: "bulk".to_owned(),
+        };
+        let taken = [Import {
+            ban: entry,
+            lost: false,
+        }];
+        import(&core, &taken, None);
+        let read_at = now();
+        core.change(|change| {
+            let id = change.book.next_id() - 1;
+            let by = Actor {
+                id: None,
+                name: "Console".to_owned(),
+            };
+            let lift = Lift { by, at: now() };
+            assert!(change.record(&Entry::Lift { id, lift }));
+        });
+        // The pass that read the list before the lift.
+        import(&core, &taken, Some(read_at));
+        assert!(core.book().longest(5, Kind::Ban, now()).is_none());
+        // A later read still has the entry: somebody banned again.
+        import(&core, &taken, Some(now() + 60_000));
+        assert!(core.book().longest(5, Kind::Ban, now()).is_some());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
