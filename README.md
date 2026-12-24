@@ -1,5 +1,7 @@
 # SoulBans
 
+<img src="docs/images/icon.png" alt="MegaPanel" width="96" align="right">
+
 Moderation for [Soulshale](https://github.com/hthoene/soulshale) servers: bans, kicks, timeouts,
 chat bans and warnings with reasons and durations, a history per player and a menu for
 moderators. A native plugin, written from scratch for Soulshale.
@@ -20,7 +22,10 @@ moderators. A native plugin, written from scratch for Soulshale.
 - **Early lifting**, and a history per player that keeps everything: who, when, why, how long,
   lifted by whom. It can be deleted on request.
 - **Moderator menu** (`/punish`): pick a player, an action, a duration and a reason from the
-  config, read the history, lift what is in force (after a question).
+  config, read the history, lift what is in force (after a question). Every button says what it
+  does, and what cannot be used says why.
+- **Clear feedback**: written out times and dates, clickable help and pages, a title for warned
+  and silenced players and short sounds, both of which can be switched off.
 - **Warning steps**: an automatic timeout or ban at a number of warnings.
 - **Rights per action**, a longest duration for moderators, and a right that protects staff.
 - **Ban screen and messages** are yours to edit, in colour, in English and German, and every
@@ -38,8 +43,8 @@ No IP bans and no stored IP addresses.
 
 <sub>Screenshots of the plugin on a test server, taken with
 [minecraft-web-client](https://github.com/zardoy/minecraft-web-client) 3.3.0, not with Mojang's
-client. It cannot show item tooltips, which name the menu's buttons, and it needed one style rule
-to show the line breaks of the ban screen.</sub>
+client. It cannot show item tooltips, which name the menu's buttons, and it needed a workaround
+to show the line breaks of chat lines and the ban screen.</sub>
 
 ## Install
 
@@ -49,7 +54,9 @@ to show the line breaks of the ban screen.</sub>
 3. Give your moderators their rights (operators have all of them).
 
 **Updating:** replace the old `.soul` file and restart. Bans given with 0.1.0 are copied to the
-server's ban list after that start, 200 every five seconds. Your `config.toml` and `lang/` files stay as they are.
+server's ban list after that start, 200 every five seconds. Your `config.toml` stays as it is; if it is older than 0.2.0, add `"lockblock", "lb"` to
+`muted-commands`. Texts you changed in `lang/` stay, the rest follows the new release, see
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md#texts).
 After an update from 0.1.3 or older, staff with `soulbans.exempt` are protected while away once each has
 joined.
 
@@ -77,6 +84,7 @@ optional.
 | `/history <player> [page]` | Everything recorded about a player | `soulbans.history` |
 | `/banlist [page]` | Bans in force | `soulbans.banlist` |
 | `/punish [player]` | The menu | `soulbans.menu` |
+| `/soulbans`, `/soulbans help` | The commands you may use | any of these rights |
 | `/soulbans reload` | Read `config.toml` and `lang/` anew | `soulbans.admin` |
 | `/soulbans recover` | Continue with damaged records, see [docs/DATA.md](docs/DATA.md) | `soulbans.admin` |
 | `/soulbans deletehistory <player> [confirm]` | Delete a player's history for good. Without `confirm` it only says what would go. Punishments in force stay, see [docs/DATA.md](docs/DATA.md#deleting-a-players-history) | `soulbans.admin` |

@@ -71,19 +71,28 @@ pub fn starts_with_number(text: &str) -> bool {
     text.starts_with(|c: char| c.is_ascii_digit())
 }
 
-/// `6d 23h`: the largest unit and the next one, when it is not zero.
-pub fn short(seconds: u64) -> String {
+/// The largest unit of a duration and the next one, when it is not zero, as `(unit, count)`.
+pub fn parts(seconds: u64) -> Vec<(char, u64)> {
     let mut rest = seconds;
     let mut parts = Vec::new();
     for (unit, size) in UNITS.iter().filter(|(u, _)| *u != 'w') {
         let n = rest / size;
         rest %= size;
         if n > 0 && parts.len() < 2 {
-            parts.push(format!("{n}{unit}"));
+            parts.push((*unit, n));
         } else if !parts.is_empty() {
             break;
         }
     }
+    parts
+}
+
+/// `6d 23h`, for places without a language of their own.
+pub fn short(seconds: u64) -> String {
+    let parts: Vec<String> = parts(seconds)
+        .iter()
+        .map(|(unit, n)| format!("{n}{unit}"))
+        .collect();
     if parts.is_empty() {
         return "0s".to_owned();
     }

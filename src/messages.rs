@@ -90,6 +90,59 @@ impl Core {
         send(reader, &(prefix + &self.markup(reader, key, values)));
     }
 
+    /// `6 days 23 hours` in the reader's language.
+    pub fn span(&self, reader: Option<Uuid>, seconds: u64) -> String {
+        let locale = reader.and_then(|r| self.locale(r.to_u128()));
+        self.span_in(locale.as_deref(), seconds)
+    }
+
+    fn span_in(&self, locale: Option<&str>, seconds: u64) -> String {
+        let texts = self.texts();
+        let mut parts = duration::parts(seconds);
+        if parts.is_empty() {
+            parts.push(('s', 0));
+        }
+        let words: Vec<String> = parts
+            .into_iter()
+            .map(|(unit, n)| {
+                let name = match unit {
+                    'd' => "day",
+                    'h' => "hour",
+                    'm' => "minute",
+                    _ => "second",
+                };
+                let many = if n == 1 { "" } else { "s" };
+                let pattern = texts.get(locale, &format!("time.{name}{many}")).to_owned();
+                pattern.replace("{n}", &n.to_string())
+            })
+            .collect();
+        words.join(" ")
+    }
+
+    /// A point in time as the reader writes dates.
+    pub fn date(&self, reader: Option<Uuid>, millis: u64) -> String {
+        let locale = reader.and_then(|r| self.locale(r.to_u128()));
+        self.date_in(locale.as_deref(), millis)
+    }
+
+    fn date_in(&self, locale: Option<&str>, millis: u64) -> String {
+        let texts = self.texts();
+        let at = time::moment(millis);
+        let index = usize::try_from(at.month - 1).unwrap_or(0);
+        let months = texts.get(locale, "format.months");
+        let month = months.split(',').nth(index).unwrap_or_default();
+        template::fill_plain(
+            texts.get(locale, "format.date"),
+            &[
+                ("day", &at.day.to_string()),
+                ("month", month),
+                ("month_number", &format!("{:02}", at.month)),
+                ("year", &at.year.to_string()),
+                ("time", &format!("{:02}:{:02}", at.hour, at.minute)),
+            ],
+        )
+    }
+
     pub fn reason_or_none(&self, reader: Option<Uuid>, reason: &str) -> String {
         if reason.is_empty() {
             self.word(reader, "reason.none")
@@ -101,7 +154,10 @@ impl Core {
     /// `permanent`, or how long a punishment was given for.
     pub fn length(&self, reader: Option<Uuid>, punishment: &Punishment) -> String {
         match punishment.until {
-            Some(until) => duration::short(until.saturating_sub(punishment.at).div_ceil(1000)),
+            Some(until) => {
+                let seconds = until.saturating_sub(punishment.at).div_ceil(1000);
+                self.span(reader, seconds)
+            }
             None => self.word(reader, "length.permanent"),
         }
     }
@@ -131,7 +187,7 @@ impl Core {
         match p.seconds_left(now()) {
             Some(left) => {
                 let pattern = self.word(reader, "state.active");
-                pattern.replace("{left}", &duration::short(left))
+                pattern.replace("{left}", &self.span(reader, left))
             }
             None => self.word(reader, "state.permanent"),
         }
@@ -151,8 +207,9 @@ impl Core {
             ban.reason.clone()
         };
         let id = ban.id.to_string();
-        let until = ban.until.map(time::date).unwrap_or_default();
-        let left = ban.seconds_left(now()).map(duration::short);
+        let until = ban.until.map(|at| self.date_in(locale, at));
+        let until = until.unwrap_or_default();
+        let left = ban.seconds_left(now()).map(|s| self.span_in(locale, s));
         let key = if left.is_some() {
             "screen.ban"
         } else {

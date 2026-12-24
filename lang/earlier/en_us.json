@@ -1,0 +1,131 @@
+{
+  "prefix": [
+    "<dark_gray>[<red>SoulBans</red>]</dark_gray> "
+  ],
+  "screen.ban": [
+    "<red><bold>You are banned from this server</bold></red>\n\n<gray>Reason:</gray> <white>{reason}</white>\n<gray>Ends:</gray> <white>{until}</white> <gray>({left} left)</gray>\n\n<dark_gray>Ban #{id}</dark_gray>"
+  ],
+  "screen.ban.permanent": [
+    "<red><bold>You are banned from this server</bold></red>\n\n<gray>Reason:</gray> <white>{reason}</white>\n<gray>Ends:</gray> <white>never</white>\n\n<dark_gray>Ban #{id}</dark_gray>"
+  ],
+  "screen.kick": [
+    "<gold><bold>You were kicked</bold></gold>\n\n<gray>Reason:</gray> <white>{reason}</white>"
+  ],
+  "screen.lockdown": [
+    "<red>This server cannot check its bans right now.</red>\n\n<gray>Please try again later.</gray>"
+  ],
+  "you.warned": [
+    "<yellow><bold>Warning:</bold></yellow> <white>{reason}</white> <gray>({count} in force)</gray>"
+  ],
+  "you.warned-away": [
+    "<yellow>You were warned while you were away:</yellow> <white>{reason}</white>"
+  ],
+  "you.timeout": [
+    "<gold>You are timed out for {length}:</gold> <white>{reason}</white>"
+  ],
+  "you.mute": [
+    "<red>You are banned from chatting ({length}):</red> <white>{reason}</white>"
+  ],
+  "you.silent.timeout": [
+    "<gold>You are timed out for another {left}.</gold> <gray>Reason: {reason}</gray>"
+  ],
+  "you.lifted.timeout": [
+    "<green>Your timeout was lifted.</green>"
+  ],
+  "you.lifted.mute": [
+    "<green>You may chat again.</green>"
+  ],
+  "error.no-permission": [
+    "<red>You may not do that.</red>"
+  ],
+  "error.unknown-player": [
+    "<red>No player called {player} is known here.</red>"
+  ],
+  "error.exempt": [
+    "<red>{player} cannot be punished.</red>"
+  ],
+  "error.permanent": [
+    "<red>You need a duration of at most {max}.</red>"
+  ],
+  "error.timeout-length": [
+    "<red>A timeout needs a duration of at most {max}.</red>"
+  ],
+  "error.lift-length": [
+    "<red>Only someone without a time limit can lift a punishment longer than {max}.</red>"
+  ],
+  "error.duration": [
+    "<red>{value} is not a duration. Write 10m, 2h, 7d or perm, and perm before a reason that starts with a number.</red>"
+  ],
+  "error.already": [
+    "<red>{player} already has this punishment (#{id}). Lift it first.</red>"
+  ],
+  "error.nothing": [
+    "<red>{player} has nothing of that kind to lift.</red>"
+  ],
+  "error.offline": [
+    "<red>{player} is not online.</red>"
+  ],
+  "error.failed": [
+    "<red>That did not work. The server log says why.</red>"
+  ],
+  "history.title": [
+    "<gold>History of {player}</gold> <gray>(page {page} of {pages})</gray>"
+  ],
+  "history.line": [
+    "<gray>#{id}</gray> <yellow>{kind}</yellow> <gray>{date} by {moderator}, {length}:</gray> <white>{reason}</white> <dark_gray>[{state}]</dark_gray>"
+  ],
+  "history.line.kick": [
+    "<gray>#{id}</gray> <yellow>{kind}</yellow> <gray>{date} by {moderator}:</gray> <white>{reason}</white>"
+  ],
+  "banlist.title": [
+    "<gold>Bans in force: {count}</gold> <gray>(page {page} of {pages})</gray>"
+  ],
+  "banlist.line": [
+    "<gray>#{id}</gray> <white>{player}</white> <gray>by {moderator}, {state}:</gray> <white>{reason}</white>"
+  ],
+  "admin.lockdown": [
+    "<red>SoulBans cannot read parts of its records. Only administrators can join. Check the server log, then run /soulbans recover.</red>"
+  ],
+  "menu.click-player": [
+    "<yellow>Click to punish or look up</yellow>"
+  ],
+  "menu.offline-hint": [
+    "<gray>For offline players: /punish <<name>></gray>"
+  ],
+  "menu.status.warnings": [
+    "<gray>Warnings in force: {count}</gray>"
+  ],
+  "menu.action.kick": [
+    "<gold>Kick</gold>"
+  ],
+  "menu.action.timeout": [
+    "<yellow>Timeout</yellow>"
+  ],
+  "menu.action.mute": [
+    "<light_purple>Chat ban</light_purple>"
+  ],
+  "menu.action.warn": [
+    "<aqua>Warn</aqua>"
+  ],
+  "menu.entry": [
+    "<yellow>#{id} {kind}</yellow>"
+  ],
+  "menu.entry.state": [
+    "<dark_gray>{state}</dark_gray>"
+  ],
+  "menu.entry.lift": [
+    "<green>Click to lift</green>"
+  ],
+  "menu.back": [
+    "<gray>Back</gray>"
+  ],
+  "menu.next": [
+    "<gray>Next page</gray>"
+  ],
+  "menu.previous": [
+    "<gray>Previous page</gray>"
+  ],
+  "error.too-soon": [
+    "<red>{player} was just warned. The next warning is possible in {left}.</red>"
+  ]
+}

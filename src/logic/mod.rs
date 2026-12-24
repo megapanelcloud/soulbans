@@ -5,6 +5,7 @@ pub mod duration;
 pub mod forget;
 pub mod journal;
 pub mod mirror;
+pub mod outdated;
 pub mod pardons;
 pub mod placeholders;
 pub mod protection;

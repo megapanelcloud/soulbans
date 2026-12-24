@@ -9,8 +9,9 @@ use soulshale_plugin::{Concurrent, Ctx, Load, Priority, Result, Uuid, abi, raw};
 
 use crate::SoulBans;
 use crate::core::{Core, now};
+use crate::feedback::Cue;
 use crate::logic::book::Kind;
-use crate::logic::{duration, rules};
+use crate::logic::rules;
 
 /// Tells a silenced player why nothing happens; whether it is silenced.
 pub fn remind(core: &Arc<Core>, player: Uuid) -> bool {
@@ -20,7 +21,7 @@ pub fn remind(core: &Arc<Core>, player: Uuid) -> bool {
     };
     let reader = Some(player);
     let reason = core.reason_or_none(reader, &silence.reason);
-    let left = silence.seconds_left(at).map(duration::short);
+    let left = silence.seconds_left(at).map(|s| core.span(reader, s));
     let key = match (silence.kind, &left) {
         (Kind::Timeout, _) => "you.silent.timeout",
         (_, Some(_)) => "you.silent.mute",
@@ -28,6 +29,7 @@ pub fn remind(core: &Arc<Core>, player: Uuid) -> bool {
     };
     let left = left.unwrap_or_default();
     core.say(reader, key, &[("reason", &reason), ("left", &left)]);
+    core.cue(reader, Cue::Refused);
     true
 }
 

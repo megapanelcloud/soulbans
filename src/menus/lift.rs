@@ -2,13 +2,10 @@
 
 use soulshale_plugin::Result;
 
-use super::draw::Canvas;
+use super::draw::{CANCEL, CONFIRM, Canvas, Icon, SUBJECT};
 use super::{Button, Screen, players};
 use crate::actions::{self, Target};
 use crate::logic::book::Kind;
-
-/// Bottom middle: nothing that leads here is on it, so a double click lifts nothing.
-const CONFIRM: u8 = 49;
 
 /// The button that leads to the question.
 pub fn ask(target: &Target, kind: Kind, id: Option<u64>, from: Screen) -> Button {
@@ -28,12 +25,15 @@ pub fn draw(
     from: &Screen,
 ) -> Result<String> {
     let head = players::head(canvas, target);
-    canvas.put(13, &head, None)?;
-    let lift = Button::Lift(target.clone(), kind, id);
+    canvas.put(SUBJECT, &head, None)?;
     let key = format!("menu.action.un{}", actions::node(kind));
-    canvas.button(CONFIRM, "minecraft:lime_concrete", &key, lift)?;
-    let back = Button::Go(from.clone());
-    canvas.button(45, "minecraft:arrow", "menu.back", back)?;
+    let mut yes = Icon::new("minecraft:lime_concrete", canvas.markup(&key, &[]));
+    yes.lore.push(canvas.markup("menu.confirm.hint", &[]));
+    let lift = Button::Lift(target.clone(), kind, id);
+    canvas.put(CONFIRM, &yes, Some(lift))?;
+    let cancel = Button::Go(from.clone());
+    canvas.button(CANCEL, "minecraft:red_concrete", "menu.cancel", cancel)?;
+    canvas.back(from.clone())?;
     let action = canvas
         .core
         .word(Some(canvas.viewer), &format!("kind.{}", kind.word()));

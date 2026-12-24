@@ -1,6 +1,6 @@
 //! `/ban`, `/kick`, `/timeout`, `/mute`, `/warn`.
 
-use soulshale_plugin::{ArgType, Concurrent, Ctx, Invocation, Load, Result, Uuid};
+use soulshale_plugin::{ArgType, Concurrent, Ctx, Invocation, Load, Result, Sender, Uuid};
 
 use super::{Node, player_argument, sender, trusted, with_target};
 use crate::SoulBans;
@@ -72,19 +72,26 @@ pub fn command(name: &str, kind: Kind) -> Node {
     let action = move |this: &SoulBans, _: &Ctx<'_>, inv: &Invocation<'_>| run(this, inv, kind);
     let mut details = Node::argument("details", ArgType::GreedyString).executes(action);
     if timed(kind) {
-        details = details.suggests(|this: &SoulBans, _, _| Ok(durations(&this.core)));
+        details = details.suggests(move |this: &SoulBans, _, request| {
+            let who = match request.sender() {
+                Sender::Player(uuid) => Some(uuid),
+                _ => None,
+            };
+            Ok(durations(&this.core, who, kind))
+        });
     }
     Node::literal(name)
         .requires(&format!("soulbans.{}", actions::node(kind)))
         .then(player_argument().executes(action).then(details))
 }
 
-fn durations(core: &Core) -> Vec<String> {
-    let words = core.settings().bans.clone();
-    words
+/// The lengths the sender may give, written so that each is one word.
+fn durations(core: &Core, who: Option<Uuid>, kind: Kind) -> Vec<String> {
+    let lengths = actions::offered(&core.settings(), who, kind);
+    lengths
         .into_iter()
         .map(|l| match l {
-            Length::For(seconds) => duration::short(seconds),
+            Length::For(seconds) => duration::short(seconds).replace(' ', ""),
             Length::Permanent => "perm".to_owned(),
         })
         .collect()

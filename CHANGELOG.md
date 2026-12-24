@@ -2,6 +2,40 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.2.0
+
+A new look for everything players and moderators see. Punishments, protection and records work as
+before.
+
+Menu:
+
+- Framed screens with one layout: back bottom left, close bottom right, pages in the middle.
+- Every button says what it does and what a click does. Actions that cannot be used show why
+  (yourself, already in force, kick of an offline player), and a sign names your longest
+  duration.
+- The confirmation and the question before a lift have a confirm and a cancel button. Confirm
+  moved from slot 40 (49 for a lift) to slot 42, cancel is on slot 38.
+- Back goes one step, not to the start. Lists hold 36 entries per page and say when they are
+  empty.
+
+Messages:
+
+- One style in chat, screens and menus, in English and German.
+- Times and dates are written out (`7 days`, `24 Dec 2026, 12:46 UTC`) in the reader's language.
+- History and ban list show two lines per entry and clickable pages.
+- `/soulbans` and `/soulbans help` list the commands you may use; a click types one.
+- A title for somebody who is warned or silenced, and short sounds. Switch them off with
+  `titles` and `sounds` in `config.toml`.
+- Tab completion of durations only offers what the command accepts from you.
+
+Silenced players:
+
+- `lockblock` and `lb` are new in the default of `muted-commands`, since `/lb set` of LockBlock
+  writes on signs. **An existing `config.toml` keeps its list: add `"lockblock", "lb"` by hand.**
+
+Updating: a file in `lang/` that you never changed is brought up to date on start. In a file you
+did change, your own texts stay, and texts you left as they were follow the new release.
+
 ## 0.1.4
 
 Behaviour changes:

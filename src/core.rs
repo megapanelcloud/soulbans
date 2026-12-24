@@ -365,8 +365,18 @@ fn read_texts(dir: &std::path::Path, language: &str) -> (Texts, Vec<String>) {
     if let Err(e) = files::write_missing(&folder, &shipped) {
         problems.push(format!("the language files cannot be written: {e}"));
     }
-    let (found, unread) = files::languages(&folder);
+    let (mut found, unread) = files::languages(&folder);
     problems.extend(unread);
+    // A file an earlier release wrote and nobody changed follows this release.
+    for (language, content) in &mut found {
+        let Some(shipped) = texts::update(language, content) else {
+            continue;
+        };
+        match files::replace(&folder.join(format!("{language}.json")), shipped) {
+            Ok(()) => shipped.clone_into(content),
+            Err(e) => problems.push(format!("lang/{language}.json cannot be updated: {e}")),
+        }
+    }
     let (texts, wrong) = Texts::new(language, &found);
     problems.extend(wrong);
     (texts, problems)

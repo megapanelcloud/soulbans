@@ -6,6 +6,7 @@ use soulshale_plugin::{Player, Uuid, warn};
 
 use super::{Refusal, Target, is_online, may, node, notify};
 use crate::core::{Core, now};
+use crate::feedback::Cue;
 use crate::logic::book::{Actor, Book, Entry, Kind, Lift, Punishment};
 use crate::logic::duration::Length;
 use crate::logic::protection::Protection;
@@ -173,6 +174,9 @@ fn carry_out(core: &Core, p: &Punishment) -> soulshale_plugin::Result<()> {
                 key,
                 &[("reason", &reason), ("length", &length)],
             );
+            let title = format!("title.{}", p.kind.word());
+            core.headline(target, &title, &reason);
+            core.cue(Some(target), Cue::Punished);
             Ok(())
         }
         Kind::Warning => {
@@ -182,6 +186,8 @@ fn carry_out(core: &Core, p: &Punishment) -> soulshale_plugin::Result<()> {
                 "you.warned",
                 &[("reason", &reason), ("count", &count)],
             );
+            core.headline(target, "title.warning", &reason);
+            core.cue(Some(target), Cue::Punished);
             Ok(())
         }
     }

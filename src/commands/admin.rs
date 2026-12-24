@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use soulshale_plugin::{Concurrent, Ctx, Invocation, Load, Result, scheduler};
 
-use super::{Node, delete, lift, punish, records, sender, trusted};
+use super::{Node, delete, help, lift, punish, records, sender, trusted};
 use crate::SoulBans;
 use crate::logic::book::Kind;
 use crate::vanilla;
@@ -46,6 +46,8 @@ pub fn register(load: &mut Load<SoulBans, Concurrent>) -> Result<()> {
     let admin = |name| Node::literal(name).requires("soulbans.admin");
     load.command(
         Node::literal("soulbans")
+            .executes(help::help)
+            .then(Node::literal("help").executes(help::help))
             .then(admin("reload").executes(reload))
             .then(admin("recover").executes(recover))
             .then(delete::command())

@@ -9,6 +9,7 @@ use super::login;
 use crate::SoulBans;
 use crate::actions;
 use crate::core::{Core, now};
+use crate::feedback::Cue;
 use crate::logic::book::Entry;
 use crate::protection;
 
@@ -68,6 +69,8 @@ fn greet(core: &Arc<Core>, player: Uuid) {
     for (id, reason) in untold {
         let reason = core.reason_or_none(reader, &reason);
         core.say(reader, "you.warned-away", &[("reason", &reason)]);
+        core.headline(player, "title.warning", &reason);
+        core.cue(reader, Cue::Punished);
         core.change(|change| change.record(&Entry::Told { id }));
     }
     super::silence::remind(core, player);

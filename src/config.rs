@@ -24,6 +24,8 @@ struct File {
     muted_signs: bool,
     muted_books: bool,
     muted_anvils: bool,
+    sounds: bool,
+    titles: bool,
     escalation: Vec<StepFile>,
     menu: MenuFile,
 }
@@ -38,13 +40,25 @@ impl Default for File {
             warning_expiry: "30d".to_owned(),
             warning_interval: "1m".to_owned(),
             muted_commands: [
-                "msg", "tell", "w", "me", "teammsg", "tm", "say", "r", "reply",
+                "msg",
+                "tell",
+                "w",
+                "me",
+                "teammsg",
+                "tm",
+                "say",
+                "r",
+                "reply",
+                "lockblock",
+                "lb",
             ]
             .map(str::to_owned)
             .to_vec(),
             muted_signs: true,
             muted_books: true,
             muted_anvils: true,
+            sounds: true,
+            titles: true,
             escalation: Vec::new(),
             menu: MenuFile::default(),
         }
@@ -94,6 +108,8 @@ pub struct Settings {
     pub muted_signs: bool,
     pub muted_books: bool,
     pub muted_anvils: bool,
+    pub sounds: bool,
+    pub titles: bool,
     pub escalation: Vec<Step>,
     pub timeouts: Vec<Length>,
     pub mutes: Vec<Length>,
@@ -160,6 +176,8 @@ fn build(file: File) -> (Settings, Vec<String>) {
         muted_signs: file.muted_signs,
         muted_books: file.muted_books,
         muted_anvils: file.muted_anvils,
+        sounds: file.sounds,
+        titles: file.titles,
         escalation,
         timeouts,
         mutes,
@@ -211,6 +229,9 @@ mod tests {
             None
         );
         assert_eq!(settings.timeouts.len(), 4);
+        // `/lb set` writes on signs.
+        assert_eq!(settings.muted_commands, Settings::default().muted_commands);
+        assert!(settings.muted_commands.iter().any(|c| c == "lb"));
     }
 
     #[test]

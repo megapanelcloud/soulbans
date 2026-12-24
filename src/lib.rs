@@ -6,6 +6,7 @@ mod commands;
 mod config;
 mod core;
 mod events;
+mod feedback;
 mod logic;
 mod menus;
 mod messages;

@@ -2,15 +2,11 @@
 
 use soulshale_plugin::{Player, Result, Uuid};
 
-use super::draw::{Canvas, Icon};
+use super::draw::{Canvas, INFO, Icon, LIST, SUBJECT};
 use super::{Button, Filter, Screen};
 use crate::actions::{self, Target};
 use crate::core::now;
 use crate::logic::book::Kind;
-use crate::logic::duration::short;
-
-/// Heads on one page.
-const PAGE: usize = 45;
 
 /// The players a filter lists, by name.
 fn listed(canvas: &Canvas<'_>, filter: Filter) -> Result<Vec<Target>> {
@@ -47,10 +43,9 @@ fn listed(canvas: &Canvas<'_>, filter: Filter) -> Result<Vec<Target>> {
     Ok(all)
 }
 
-/// What a moderator should know about a player at a glance.
 /// The ban list and who is silenced are records: the menu shows them with the same rights as
 /// the commands.
-fn may_list(viewer: Uuid, filter: Filter) -> bool {
+pub fn may_list(viewer: Uuid, filter: Filter) -> bool {
     let right = match filter {
         Filter::Online => return true,
         Filter::Banned => "banlist",
@@ -59,6 +54,7 @@ fn may_list(viewer: Uuid, filter: Filter) -> bool {
     actions::may(Some(viewer), right)
 }
 
+/// What a moderator should know about a player at a glance.
 pub fn status(canvas: &Canvas<'_>, player: Uuid) -> Vec<String> {
     let at = now();
     let (banned, silence, warnings) = {
@@ -82,7 +78,11 @@ pub fn status(canvas: &Canvas<'_>, player: Uuid) -> Vec<String> {
         if let Some(left) = left {
             let mut line = canvas.markup(key, &[]);
             if let Some(seconds) = left {
-                line = format!("{line} <dark_gray>({})", short(seconds));
+                let left = canvas.core.span(Some(canvas.viewer), seconds);
+                line = format!(
+                    "{line} <dark_gray>({})",
+                    crate::logic::template::escape(&left)
+                );
             }
             lines.push(line);
         }
@@ -95,53 +95,64 @@ pub fn status(canvas: &Canvas<'_>, player: Uuid) -> Vec<String> {
 }
 
 pub fn head<'a>(canvas: &Canvas<'_>, who: &Target) -> Icon<'a> {
-    let name = format!("<yellow>{}", crate::logic::template::escape(&who.name));
+    let name = canvas.markup("menu.head", &[("player", &who.name)]);
     let mut icon = Icon::new("minecraft:player_head", name);
     icon.head = Some(who.uuid);
     icon.lore = status(canvas, who.uuid);
     icon
 }
 
-pub fn draw(canvas: &mut Canvas<'_>, filter: Filter, page: usize) -> Result<String> {
-    let all = listed(canvas, filter)?;
-    let pages = all.len().div_ceil(PAGE).max(1);
-    let page = page.min(pages - 1);
-    for (slot, who) in (0..).zip(all.into_iter().skip(page * PAGE).take(PAGE)) {
-        let mut icon = head(canvas, &who);
-        icon.lore.push(canvas.markup("menu.click-player", &[]));
-        canvas.put(slot, &icon, Some(Button::Go(Screen::Player(who))))?;
-    }
-    let go = |filter, page| Button::Go(Screen::Players { filter, page });
-    if page > 0 {
-        canvas.button(45, "minecraft:arrow", "menu.previous", go(filter, page - 1))?;
-    }
-    if page + 1 < pages {
-        canvas.button(53, "minecraft:arrow", "menu.next", go(filter, page + 1))?;
-    }
+/// The tabs below the list, the shown one marked.
+fn tabs(canvas: &mut Canvas<'_>, shown: Filter) -> Result<()> {
     let tabs = [
-        (47, Filter::Online, "minecraft:lime_dye", "menu.online"),
-        (48, Filter::Banned, "minecraft:red_dye", "menu.banned"),
+        (39, Filter::Online, "minecraft:lime_dye", "menu.online"),
+        (40, Filter::Banned, "minecraft:red_dye", "menu.banned"),
         (
-            50,
+            41,
             Filter::Silenced,
             "minecraft:orange_dye",
             "menu.silenced",
         ),
     ];
     let viewer = canvas.viewer;
-    for (slot, to, kind, key) in tabs.into_iter().filter(|t| may_list(viewer, t.1)) {
-        canvas.button(slot, kind, key, go(to, 0))?;
+    for (slot, filter, kind, key) in tabs.into_iter().filter(|t| may_list(viewer, t.1)) {
+        let mut icon = Icon::new(kind, canvas.markup(key, &[]));
+        icon.glint = filter == shown;
+        let hint = if icon.glint {
+            "menu.tab.shown"
+        } else {
+            "menu.tab.click"
+        };
+        icon.lore.push(canvas.markup(hint, &[]));
+        let to = Screen::Players { filter, page: 0 };
+        canvas.put(slot, &icon, Some(Button::Go(to)))?;
     }
-    let hint = Icon::new(
-        "minecraft:oak_sign",
-        canvas.markup("menu.offline-hint", &[]),
-    );
-    canvas.put(49, &hint, None)?;
-    canvas.button(51, "minecraft:barrier", "menu.close", Button::Close)?;
-    let key = match filter {
-        Filter::Online => "menu.players",
-        Filter::Banned => "menu.banned",
-        Filter::Silenced => "menu.silenced",
+    Ok(())
+}
+
+pub fn draw(canvas: &mut Canvas<'_>, filter: Filter, page: usize) -> Result<String> {
+    let all = listed(canvas, filter)?;
+    let count = all.len();
+    let pages = count.div_ceil(LIST).max(1);
+    let page = page.min(pages - 1);
+    let (title, empty) = match filter {
+        Filter::Online => ("menu.players", "menu.empty.online"),
+        Filter::Banned => ("menu.banned", "menu.empty.banned"),
+        Filter::Silenced => ("menu.silenced", "menu.empty.silenced"),
     };
-    Ok(canvas.markup(key, &[]))
+    if all.is_empty() {
+        let icon = Icon::new("minecraft:paper", canvas.markup(empty, &[]));
+        canvas.put(SUBJECT, &icon, None)?;
+    }
+    for (slot, who) in (0..).zip(all.into_iter().skip(page * LIST).take(LIST)) {
+        let mut icon = head(canvas, &who);
+        icon.hint(canvas.markup("menu.click-player", &[]));
+        canvas.put(slot, &icon, Some(Button::Go(Screen::Player(who))))?;
+    }
+    canvas.turns(page, pages, |page| Screen::Players { filter, page })?;
+    tabs(canvas, filter)?;
+    let mut counter = canvas.counter(page, pages, count);
+    counter.lore.push(canvas.markup("menu.offline-hint", &[]));
+    canvas.put(INFO, &counter, None)?;
+    Ok(canvas.markup(title, &[]))
 }

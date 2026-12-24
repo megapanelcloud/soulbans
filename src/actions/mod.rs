@@ -7,7 +7,10 @@ mod punish;
 
 use soulshale_plugin::{Player, Uuid, warn};
 
+use crate::config::Settings;
+use crate::feedback::Cue;
 use crate::logic::book::{Actor, Kind};
+use crate::logic::duration::Length;
 
 pub use lift::lift;
 pub use punish::{Request, punish};
@@ -87,34 +90,58 @@ pub fn actor(who: Option<Uuid>) -> Actor {
     }
 }
 
+/// What a refusal's text takes besides `{player}`.
+enum Value {
+    Number(&'static str, u64),
+    /// In seconds.
+    Time(&'static str, u64),
+}
+
 impl Refusal {
-    /// The message key and the values it takes besides `{player}`.
-    pub fn message(self) -> (&'static str, Vec<(&'static str, String)>) {
-        use crate::logic::duration::short;
+    /// The message key and its value.
+    fn message(self) -> (&'static str, Option<Value>) {
+        let max = |seconds| Some(Value::Time("max", seconds));
         match self {
-            Refusal::NoPermission => ("error.no-permission", Vec::new()),
-            Refusal::Own => ("error.self", Vec::new()),
-            Refusal::OwnLift => ("error.self-lift", Vec::new()),
-            Refusal::Exempt => ("error.exempt", Vec::new()),
-            Refusal::MaxLength(max) => ("error.max-length", vec![("max", short(max))]),
-            Refusal::NeedsDuration(max) => ("error.permanent", vec![("max", short(max))]),
-            Refusal::TimeoutLength(max) => ("error.timeout-length", vec![("max", short(max))]),
-            Refusal::LiftLength(max) => ("error.lift-length", vec![("max", short(max))]),
-            Refusal::Already(id) => ("error.already", vec![("id", id.to_string())]),
-            Refusal::Nothing => ("error.nothing", Vec::new()),
-            Refusal::Offline => ("error.offline", Vec::new()),
-            Refusal::TooSoon(left) => ("error.too-soon", vec![("left", short(left))]),
+            Refusal::NoPermission => ("error.no-permission", None),
+            Refusal::Own => ("error.self", None),
+            Refusal::OwnLift => ("error.self-lift", None),
+            Refusal::Exempt => ("error.exempt", None),
+            Refusal::MaxLength(s) => ("error.max-length", max(s)),
+            Refusal::NeedsDuration(s) => ("error.permanent", max(s)),
+            Refusal::TimeoutLength(s) => ("error.timeout-length", max(s)),
+            Refusal::LiftLength(s) => ("error.lift-length", max(s)),
+            Refusal::Already(id) => ("error.already", Some(Value::Number("id", id))),
+            Refusal::Nothing => ("error.nothing", None),
+            Refusal::Offline => ("error.offline", None),
+            Refusal::TooSoon(left) => ("error.too-soon", Some(Value::Time("left", left))),
         }
     }
+}
+
+/// The lengths a moderator may choose for a kind, as the settings offer them.
+pub fn offered(settings: &Settings, who: Option<Uuid>, kind: Kind) -> Vec<Length> {
+    let choices = match kind {
+        Kind::Timeout => &settings.timeouts,
+        Kind::Mute => &settings.mutes,
+        _ => &settings.bans,
+    };
+    let limit = (!may(who, "unlimited")).then_some(settings.moderator_max);
+    let allowed = |l: &Length| crate::logic::rules::check_length(*l, limit).is_ok();
+    choices.iter().copied().filter(allowed).collect()
 }
 
 impl crate::core::Core {
     /// Tells a moderator why nothing was done.
     pub fn refuse(&self, reader: Option<Uuid>, why: Refusal, player: &str) {
-        let (key, values) = why.message();
-        let mut values: Vec<(&str, &str)> = values.iter().map(|(n, v)| (*n, v.as_str())).collect();
-        values.push(("player", player));
+        let (key, value) = why.message();
+        let value = value.map(|value| match value {
+            Value::Number(name, n) => (name, n.to_string()),
+            Value::Time(name, seconds) => (name, self.span(reader, seconds)),
+        });
+        let mut values = vec![("player", player)];
+        values.extend(value.iter().map(|(n, v)| (*n, v.as_str())));
         self.say(reader, key, &values);
+        self.cue(reader, Cue::Refused);
     }
 }
 

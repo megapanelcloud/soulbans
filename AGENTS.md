@@ -32,7 +32,9 @@ with examples.
 | `src/storage/` | The only module that loads and saves |
 | `src/vanilla.rs` | Keeps the server's ban list a copy of the bans in force |
 | `src/placeholders.rs` | The placeholder API |
+| `src/feedback.rs` | Sounds and titles |
 | `lang/` | Texts per language; English is always there |
+| `lang/earlier/` | Texts earlier releases shipped, so that unchanged files follow |
 
 A new feature gets a file of its own.
 
@@ -73,6 +75,10 @@ A new feature gets a file of its own.
 - **Compatibility.** SemVer for the plugin, a changelog entry per release; keep the SDK pinned to
   the oldest supported Soulshale release. Keep the format of the journal, the commands,
   permissions, config keys and message keys.
+- **Changing a shipped text:** add the text of the last release to `lang/earlier/<language>.json`,
+  otherwise servers that already have the file keep the old one.
+- **Menu layout:** back slot 45, pages 48 and 50, close 53, cancel 38 and confirm 42. No button
+  that leads to a question may sit on 38 or 42.
 - **Keep the docs true.** README: commands, permissions, placeholders, supported Soulshale
   versions. `docs/CONFIGURATION.md`: every config key. `docs/DATA.md`: what is stored and how.
 

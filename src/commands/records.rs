@@ -11,7 +11,7 @@ use crate::SoulBans;
 use crate::actions::Target;
 use crate::core::{Core, now};
 use crate::logic::book::{Kind, Punishment};
-use crate::logic::time;
+use crate::logic::template;
 use crate::menus::{self, Filter, Screen};
 use crate::messages;
 
@@ -63,12 +63,31 @@ fn list(
             _ => send_line(core, reader, p, line),
         }
     }
+    if reader.is_some() && pages > 1 {
+        turn(core, reader, page, pages, player);
+    }
+}
+
+/// The clickable way to the pages before and after; without a player it is the ban list.
+fn turn(core: &Core, reader: Option<Uuid>, page: usize, pages: usize, player: &str) {
+    let command = |to: usize| match player {
+        "" => format!("/soulbans banlist {to}"),
+        name => format!("/history {name} {to}"),
+    };
+    let link = |key, to| {
+        let words = core.markup(reader, key, &[]);
+        template::click("run_command", &command(to), &words)
+    };
+    let previous = (page > 1).then(|| link("chat.previous", page - 1));
+    let next = (page < pages).then(|| link("chat.next", page + 1));
+    let links: Vec<String> = previous.into_iter().chain(next).collect();
+    messages::send(reader, &links.join("   "));
 }
 
 fn send_line(core: &Core, reader: Option<Uuid>, p: &Punishment, key: &str) {
     let id = p.id.to_string();
     let kind = core.word(reader, &format!("kind.{}", p.kind.word()));
-    let date = time::date(p.at);
+    let date = core.date(reader, p.at);
     let moderator = core.moderator(reader, p.by.id, &p.by.name);
     let length = core.length(reader, p);
     let reason = core.reason_or_none(reader, &p.reason);

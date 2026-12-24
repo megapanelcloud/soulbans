@@ -14,6 +14,7 @@ use soulshale_plugin::{Ctx, ItemStack, Menu, Result, Text, Uuid, error};
 
 use crate::actions::{self, Request, Target};
 use crate::core::{Core, lock};
+use crate::feedback::Cue;
 use crate::logic::book::Kind;
 use crate::logic::duration::Length;
 
@@ -131,7 +132,10 @@ pub fn click(core: &Arc<Core>, ctx: &Ctx<'_>, viewer: Uuid, slot: u8) -> Result<
         return ctx.player(viewer).menu().close();
     }
     match button {
-        Button::Go(next) => show(core, ctx, viewer, next),
+        Button::Go(next) => {
+            core.cue(Some(viewer), Cue::Click);
+            show(core, ctx, viewer, next)
+        }
         Button::Close => ctx.player(viewer).menu().close(),
         Button::Punish(draft) => punish(core, ctx, viewer, draft),
         Button::Lift(target, kind, id) => {

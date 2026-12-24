@@ -26,12 +26,38 @@ fn days(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// `2026-12-30 14:05 UTC`.
-pub fn date(millis: u64) -> String {
+/// A point in time as a calendar and a clock in UTC show it.
+pub struct Moment {
+    pub year: i64,
+    /// 1 to 12.
+    pub month: i64,
+    pub day: i64,
+    pub hour: i64,
+    pub minute: i64,
+}
+
+pub fn moment(millis: u64) -> Moment {
     let seconds = i64::try_from(millis / 1000).unwrap_or(0);
     let (year, month, day) = civil(seconds.div_euclid(DAY));
     let rest = seconds.rem_euclid(DAY);
-    let (hour, minute) = (rest / 3600, rest % 3600 / 60);
+    Moment {
+        year,
+        month,
+        day,
+        hour: rest / 3600,
+        minute: rest % 3600 / 60,
+    }
+}
+
+/// `2026-12-30 14:05 UTC`.
+pub fn date(millis: u64) -> String {
+    let Moment {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+    } = moment(millis);
     format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02} UTC")
 }
 

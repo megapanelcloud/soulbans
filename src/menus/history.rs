@@ -2,14 +2,11 @@
 
 use soulshale_plugin::Result;
 
-use super::draw::{Canvas, Icon};
-use super::{Button, Screen};
+use super::Screen;
+use super::draw::{Canvas, INFO, Icon, LIST, SUBJECT};
 use crate::actions::{self, Target};
 use crate::core::now;
 use crate::logic::book::{Kind, Punishment};
-use crate::logic::time;
-
-const PAGE: usize = 45;
 
 fn item(kind: Kind) -> &'static str {
     match kind {
@@ -30,7 +27,7 @@ fn entry<'a>(canvas: &Canvas<'_>, p: &Punishment, lift: bool) -> Icon<'a> {
         item(p.kind),
         canvas.markup("menu.entry", &[("id", &id), ("kind", &kind)]),
     );
-    let date = time::date(p.at);
+    let date = core.date(viewer, p.at);
     let moderator = core.moderator(viewer, p.by.id, &p.by.name);
     let reason = core.reason_or_none(viewer, &p.reason);
     let length = core.length(viewer, p);
@@ -47,24 +44,36 @@ fn entry<'a>(canvas: &Canvas<'_>, p: &Punishment, lift: bool) -> Icon<'a> {
         .push(canvas.markup("menu.summary.reason", &[("reason", &reason)]));
     icon.lore
         .push(canvas.markup("menu.entry.state", &[("state", &state)]));
+    icon.glint = p.kind != Kind::Kick && p.is_active(now());
     if lift {
-        icon.lore.push(canvas.markup("menu.entry.lift", &[]));
+        icon.hint(canvas.markup("menu.entry.lift", &[]));
     }
     icon
 }
 
+/// What a list without entries says.
+fn clean(canvas: &mut Canvas<'_>) -> Result<()> {
+    let name = canvas.markup("menu.history.empty", &[]);
+    let mut icon = Icon::new("minecraft:paper", name);
+    icon.lore
+        .push(canvas.markup("menu.history.empty.hint", &[]));
+    canvas.put(SUBJECT, &icon, None)
+}
+
 pub fn draw(canvas: &mut Canvas<'_>, target: &Target, page: usize) -> Result<String> {
-    let back = Button::Go(Screen::Player(target.clone()));
-    canvas.button(45, "minecraft:arrow", "menu.back", back)?;
+    canvas.back(Screen::Player(target.clone()))?;
     let title = canvas.markup("menu.history", &[("player", &target.name)]);
     if !actions::may(Some(canvas.viewer), "history") {
         return Ok(title);
     }
     let all: Vec<Punishment> = canvas.core.book().history(target.uuid.to_u128()).to_vec();
-    let pages = all.len().div_ceil(PAGE).max(1);
+    if all.is_empty() {
+        clean(canvas)?;
+    }
+    let pages = all.len().div_ceil(LIST).max(1);
     let page = page.min(pages - 1);
     let at = now();
-    let shown = all.iter().rev().skip(page * PAGE).take(PAGE);
+    let shown = all.iter().rev().skip(page * LIST).take(LIST);
     for (slot, p) in (0..).zip(shown) {
         let right = format!("un{}", actions::node(p.kind));
         let lift = p.is_active(at) && actions::may(Some(canvas.viewer), &right);
@@ -78,19 +87,11 @@ pub fn draw(canvas: &mut Canvas<'_>, target: &Target, page: usize) -> Result<Str
         let button = lift.then(|| super::lift::ask(target, p.kind, id, from));
         canvas.put(slot, &icon, button)?;
     }
-    let go = |page| {
-        Button::Go(Screen::History {
-            target: target.clone(),
-            page,
-        })
-    };
-    // The back button keeps its slot; the pages turn in the middle.
-    if page > 0 {
-        canvas.button(48, "minecraft:arrow", "menu.previous", go(page - 1))?;
-    }
-    if page + 1 < pages {
-        canvas.button(50, "minecraft:arrow", "menu.next", go(page + 1))?;
-    }
-    canvas.button(53, "minecraft:barrier", "menu.close", Button::Close)?;
+    canvas.turns(page, pages, |page| Screen::History {
+        target: target.clone(),
+        page,
+    })?;
+    let counter = canvas.counter(page, pages, all.len());
+    canvas.put(INFO, &counter, None)?;
     Ok(title)
 }

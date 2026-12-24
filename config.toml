@@ -24,13 +24,18 @@ warning-expiry = "30d"
 warning-interval = "1m"
 
 # Commands a player cannot use while silenced, also as minecraft:<name>. Add the private
-# message commands of your other plugins here.
-muted-commands = ["msg", "tell", "w", "me", "teammsg", "tm", "say", "r", "reply"]
+# message commands of your other plugins here. lockblock and lb write signs (LockBlock).
+muted-commands = ["msg", "tell", "w", "me", "teammsg", "tm", "say", "r", "reply", "lockblock", "lb"]
 # Signs, books and item names carry text too.
 muted-signs = true
 muted-books = true
 # An anvil gives a silenced player no item under a new name.
 muted-anvils = true
+
+# Sounds for moderators and punished players, and a title on the screen of somebody who is
+# warned or silenced.
+sounds = true
+titles = true
 
 # What happens on a player's nth warning in force. action: kick, timeout, mute or ban.
 # duration: not for kick; "perm" for a permanent mute or ban. Remove all to switch this off.

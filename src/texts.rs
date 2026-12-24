@@ -2,13 +2,19 @@
 
 use std::collections::HashMap;
 
+use crate::logic::outdated::{self, Earlier, Table};
+
 /// The shipped languages.
 pub const SHIPPED: [(&str, &str); 2] = [
     ("en_us", include_str!("../lang/en_us.json")),
     ("de_de", include_str!("../lang/de_de.json")),
 ];
 
-type Table = HashMap<String, String>;
+/// What earlier releases shipped where this one says something else.
+const EARLIER: [(&str, &str); 2] = [
+    ("en_us", include_str!("../lang/earlier/en_us.json")),
+    ("de_de", include_str!("../lang/earlier/de_de.json")),
+];
 
 #[derive(Debug, Default)]
 pub struct Texts {
@@ -19,6 +25,20 @@ pub struct Texts {
 
 fn parse(text: &str) -> Result<Table, String> {
     serde_json::from_str(text).map_err(|e| e.to_string())
+}
+
+fn earlier(language: &str) -> Earlier {
+    let file = EARLIER.iter().find(|(name, _)| *name == language);
+    file.and_then(|(_, text)| serde_json::from_str(text).ok())
+        .unwrap_or_default()
+}
+
+/// The shipped text of a language file that only holds what some release shipped and is to be
+/// brought up to date.
+pub fn update(language: &str, content: &str) -> Option<&'static str> {
+    let (_, shipped) = SHIPPED.iter().find(|(name, _)| *name == language)?;
+    let (file, current) = (parse(content).ok()?, parse(shipped).ok()?);
+    outdated::untouched(&file, &current, &earlier(language)).then_some(*shipped)
 }
 
 impl Texts {
@@ -32,7 +52,14 @@ impl Texts {
         let mut problems = Vec::new();
         for (name, text) in files {
             match parse(text) {
-                Ok(table) => tables.entry(name.to_lowercase()).or_default().extend(table),
+                Ok(table) => {
+                    let language = name.to_lowercase();
+                    let old = earlier(&language);
+                    let own = table
+                        .into_iter()
+                        .filter(|(key, text)| !outdated::is_earlier(&old, key, text));
+                    tables.entry(language).or_default().extend(own);
+                }
                 Err(e) => problems.push(format!("lang/{name}.json is not used: {e}")),
             }
         }
@@ -86,6 +113,23 @@ mod tests {
             keys.sort();
             assert_eq!(first, keys);
         }
+    }
+
+    #[test]
+    fn texts_of_an_earlier_release_give_way_to_the_current_ones() {
+        for (language, text) in EARLIER {
+            let old: HashMap<String, Vec<String>> = serde_json::from_str(text).unwrap();
+            let now = parse(SHIPPED.iter().find(|s| s.0 == language).unwrap().1).unwrap();
+            for (key, texts) in &old {
+                assert!(!texts.contains(&now[key]), "{language} {key}");
+            }
+        }
+        let old = r#"{"menu.players":"Punish: pick a player","menu.back":"<gray>Back</gray>"}"#;
+        assert!(update("en_us", old).is_some());
+        assert!(update("en_us", r#"{"menu.back":"Return"}"#).is_none());
+        let files = vec![("en_us".to_owned(), old.to_owned())];
+        let (texts, _) = Texts::new("en_us", &files);
+        assert_eq!(texts.get(None, "menu.back"), "<white>Back</white>");
     }
 
     #[test]

@@ -8,6 +8,8 @@ use super::{Node, player_argument, sender, trusted, with_target};
 use crate::SoulBans;
 use crate::actions::{self, Target};
 use crate::core::{Core, lock, now};
+use crate::logic::template;
+use crate::messages;
 
 /// Says what would be deleted and how to do it.
 fn preview(core: &Core, who: Option<Uuid>, target: &Target) {
@@ -18,7 +20,12 @@ fn preview(core: &Core, who: Option<Uuid>, target: &Target) {
         ("count", &count),
         ("active", &active),
     ];
-    core.say(who, "delete.preview", &values);
+    // A click types the confirming command; sending it stays the moderator's step.
+    let prefix = core.markup(who, "prefix", &[]);
+    let words = core.markup(who, "delete.preview", &values);
+    let command = format!("/soulbans deletehistory {} confirm", target.name);
+    let line = template::click("suggest_command", &command, &words);
+    messages::send(who, &(prefix + &line));
 }
 
 fn delete(core: &Arc<Core>, who: Option<Uuid>, target: &Target) {

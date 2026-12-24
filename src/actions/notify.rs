@@ -4,6 +4,7 @@ use soulshale_plugin::{Player, Uuid, warn};
 
 use super::{Target, may};
 use crate::core::{Core, now};
+use crate::feedback::Cue;
 use crate::logic::book::{Actor, Kind, Punishment};
 
 /// Who reads a notification; the console always.
@@ -36,6 +37,7 @@ pub fn punished(core: &Core, p: &Punishment) {
         ];
         core.say(reader, &key, &values);
     }
+    core.cue(p.by.id.map(Uuid::from_u128), Cue::Done);
 }
 
 pub fn lifted(core: &Core, by: &Actor, target: &Target, kind: Kind, ids: &[u64]) {
@@ -50,4 +52,5 @@ pub fn lifted(core: &Core, by: &Actor, target: &Target, kind: Kind, ids: &[u64])
         ];
         core.say(reader, &key, &values);
     }
+    core.cue(by.id.map(Uuid::from_u128), Cue::Done);
 }

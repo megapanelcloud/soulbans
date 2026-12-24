@@ -2,6 +2,7 @@
 
 mod admin;
 mod delete;
+mod help;
 mod lift;
 mod punish;
 mod records;

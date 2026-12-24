@@ -24,9 +24,11 @@ A first word of a command that starts with a number and is no duration, such as 
 | `timeout-max` | `"7d"` | Longest timeout for anyone |
 | `warning-expiry` | `"30d"` | When warnings stop counting; `"never"` keeps them |
 | `warning-interval` | `"1m"` | Shortest time between two warnings of the same player, all moderators together; `"off"` for none. The console does not wait |
-| `muted-commands` | `msg`, `tell`, `w`, `me`, `teammsg`, `tm`, `say`, `r`, `reply` | Commands a silenced player cannot use, in any namespace |
+| `muted-commands` | `msg`, `tell`, `w`, `me`, `teammsg`, `tm`, `say`, `r`, `reply`, `lockblock`, `lb` | Commands a silenced player cannot use, in any namespace |
 | `muted-signs`, `muted-books` | `true` | Keep silenced players from writing signs and books |
 | `muted-anvils` | `true` | Give silenced players no anvil result under a new name |
+| `sounds` | `true` | Short sounds for menu clicks, carried out and refused actions, and punished players |
+| `titles` | `true` | A title on the screen of somebody who is warned or silenced |
 
 ### Warning steps
 
@@ -68,5 +70,12 @@ English.
 `screen.ban` and `screen.ban.permanent` are the ban screen. Placeholders of other plugins
 (`%...%`) in these texts are resolved for the player who reads them.
 
-Files are only written when they are missing. After an update that adds texts, the built-in
-English or German text is used for a key your file does not have.
+A missing file is written on start. An update never takes your own texts away:
+
+- A file you never changed is written anew with the texts of the new release.
+- In a file you changed, a text that is still what an earlier release shipped counts as not
+  changed, and the current one is shown. Your file is not rewritten.
+- A key your file does not have uses the built-in English or German text.
+
+Times come from `time.*` (`{n}` is the number), dates from `format.date` (`{day}`, `{month}`,
+`{month_number}`, `{year}`, `{time}`) and `format.months`. An empty `title.*` shows no title.

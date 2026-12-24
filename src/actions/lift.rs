@@ -6,6 +6,7 @@ use soulshale_plugin::{OfflinePlayer, warn};
 
 use super::{Refusal, Target, is_online, may, node, notify};
 use crate::core::{Core, lock, now};
+use crate::feedback::Cue;
 use crate::logic::book::{Actor, Entry, Kind, Lift};
 use crate::logic::rules::{may_lift, own_lift};
 
@@ -68,6 +69,7 @@ pub fn lift(
     if matches!(kind, Kind::Mute | Kind::Timeout) && is_online(target.uuid) {
         let key = format!("you.lifted.{}", kind.word());
         core.say(Some(target.uuid), &key, &[]);
+        core.cue(Some(target.uuid), Cue::Lifted);
     }
     notify::lifted(core, by, target, kind, &lifted);
     Ok(lifted)
