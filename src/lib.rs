@@ -1,0 +1,79 @@
+//! SoulBans: bans, kicks, timeouts, chat bans and warnings for Soulshale. This file only
+//! starts the plugin and registers it.
+
+mod actions;
+mod commands;
+mod config;
+mod core;
+mod events;
+mod logic;
+mod menus;
+mod messages;
+mod placeholders;
+mod storage;
+mod texts;
+mod vanilla;
+
+use std::sync::Arc;
+
+use soulshale_plugin::{
+    Concurrent, ConcurrentPlugin, Ctx, Load, Owner, Result, data_dir, error, info, scheduler,
+};
+
+use crate::core::{Core, now};
+
+/// Ticks between two looks at the server's ban list.
+const TAKE_OVER_PERIOD: u64 = 100;
+
+struct SoulBans {
+    core: Arc<Core>,
+}
+
+/// Keeps the server's ban list in step and writes what is still queued.
+fn tend(core: &Arc<Core>) {
+    vanilla::sync(core, true);
+    core.flush();
+}
+
+impl ConcurrentPlugin for SoulBans {
+    fn load(load: &mut Load<Self, Concurrent>) -> Result<Self> {
+        load.config(config::DEFAULT).map(drop).unwrap_or_else(|e| {
+            // The plugin starts all the same, with what it can read.
+            error!("config.toml: {e}");
+        });
+        let core = Arc::new(Core::open(data_dir()?));
+        commands::register(load)?;
+        events::register(load)?;
+        placeholders::register(&core)?;
+        Ok(SoulBans { core })
+    }
+
+    fn enable(&self, _ctx: &Ctx<'_>) -> Result<()> {
+        // In the background: a long list must not hold the start up.
+        let core = Arc::clone(&self.core);
+        scheduler::run_async(move || tend(&core))?;
+        let core = Arc::clone(&self.core);
+        scheduler::every(
+            Owner::Background,
+            TAKE_OVER_PERIOD,
+            TAKE_OVER_PERIOD,
+            move |_| {
+                tend(&core);
+                Ok(())
+            },
+        )?;
+        let bans = self.core.book().bans(now()).len();
+        info!("{bans} bans in force");
+        Ok(())
+    }
+
+    fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
+        menus::close_all(&self.core, ctx);
+        // A ban of the last moment is still to be copied.
+        vanilla::sync(&self.core, false);
+        self.core.flush();
+        Ok(())
+    }
+}
+
+soulshale_plugin::export_plugin!(concurrent SoulBans);

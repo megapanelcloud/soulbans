@@ -1,0 +1,179 @@
+# SoulBans
+
+Moderation for [Soulshale](https://github.com/hthoene/soulshale) servers: bans, kicks, timeouts,
+chat bans and warnings with reasons and durations, a history per player and a menu for
+moderators. A native plugin, written from scratch for Soulshale.
+
+![License](https://img.shields.io/badge/license-Apache--2.0-blue)
+![Soulshale](https://img.shields.io/badge/Soulshale-0.1.0--beta.37%2B-6a5acd)
+
+> [!TIP]
+> **Need a Minecraft server?** Host your Soulshale server at [MegaPanel](https://megapanel.cloud/): free Soulshale package, plugins, console and backups in one panel.
+
+![The history of a player in chat](docs/images/history.png)
+
+## Features
+
+- **Ban, kick, timeout, chat ban, warning**, each with a reason and, where it makes sense, a
+  duration such as `10m`, `2h`, `7d` or `1d12h`. Bans and chat bans can be permanent.
+- **Works on players who are offline**, including names the server has never seen.
+- **Early lifting**, and a history per player that keeps everything: who, when, why, how long,
+  lifted by whom.
+- **Moderator menu** (`/punish`): pick a player, an action, a duration and a reason from the
+  config, read the history, lift what is in force.
+- **Warning steps**: an automatic timeout or ban at a number of warnings.
+- **Rights per action**, a longest duration for moderators, and a right that protects staff.
+- **Ban screen and messages** are yours to edit, in colour, in English and German, and every
+  player reads them in the language of their client.
+- **Bans that hold without the plugin**: every ban in force is also on the server's own ban list.
+- **Records that survive** restarts and crashes. If they are ever damaged, the server does not
+  silently let banned players back in.
+- **Placeholders** for other plugins.
+
+No IP bans and no stored IP addresses.
+
+| The menu | The ban screen |
+|---|---|
+| ![The player list and the actions for one player](docs/images/menu.png) | ![The screen a banned player sees](docs/images/ban-screen.png) |
+
+<sub>Screenshots of the plugin on a test server, taken with
+[minecraft-web-client](https://github.com/zardoy/minecraft-web-client) 3.3.0, not with Mojang's
+client. It cannot show item tooltips, which name the menu's buttons, and it needed one style rule
+to show the line breaks of the ban screen.</sub>
+
+## Install
+
+1. Download `soulbans-<version>.soul` from the releases and put it into the server's `plugins/`
+   folder.
+2. Restart the server.
+3. Give your moderators their rights (operators have all of them).
+
+**Updating:** replace the old `.soul` file and restart. Bans given with 0.1.0 are put on the
+server's ban list on that first start. Your `config.toml` and `lang/` files stay as they are.
+
+The server needs Linux on x86-64 and Soulshale `v0.1.0-beta.37+mc26.4.1` or newer. Tested with
+beta.37 and beta.38.
+
+## Commands
+
+`[duration]` is left out for a permanent ban or chat ban. It is written `30s`, `10m` or `30min`,
+`2h`, `7d`, `1week` or combined (`1d12h`). A first word that starts with a number and is no
+duration is refused; write `perm` before a reason that starts with a number. The reason is always
+optional.
+
+| Command | What it does | Right |
+|---|---|---|
+| `/ban <player> [duration] [reason]` | Ban | `soulbans.ban` |
+| `/unban <player>`, `/pardon <player>` | Lift a ban | `soulbans.unban` |
+| `/kick <player> [reason]` | Kick an online player | `soulbans.kick` |
+| `/timeout <player> <duration> [reason]` | No chat for a while (at most `timeout-max`) | `soulbans.timeout` |
+| `/untimeout <player>` | Lift a timeout | `soulbans.untimeout` |
+| `/mute <player> [duration] [reason]`, `/chatban` | Chat ban | `soulbans.mute` |
+| `/unmute <player>`, `/unchatban` | Lift a chat ban | `soulbans.unmute` |
+| `/warn <player> [reason]` | Warn, also in absence | `soulbans.warn` |
+| `/unwarn <player> [number]` | Take back the latest or the numbered warning | `soulbans.unwarn` |
+| `/history <player> [page]` | Everything recorded about a player | `soulbans.history` |
+| `/banlist [page]` | Bans in force | `soulbans.banlist` |
+| `/punish [player]` | The menu | `soulbans.menu` |
+| `/soulbans reload` | Read `config.toml` and `lang/` anew | `soulbans.admin` |
+| `/soulbans recover` | Continue with damaged records, see [docs/DATA.md](docs/DATA.md) | `soulbans.admin` |
+
+### `/ban`, `/kick`, `/pardon` and `/banlist`
+
+These four also exist in Minecraft. SoulBans takes their place, so that there is one set of
+records and one set of rules:
+
+- Where the server has `commands.bukkit-commands` on (the default profile), Soulshale up to
+  beta.38 keeps its own commands. SoulBans hands the typed line over to `/soulbans ban`,
+  `/soulbans kick`, `/soulbans pardon` or `/soulbans banlist`, also when it is typed as
+  `/minecraft:ban` and so on. This applies to the console and to every player who has the SoulBans
+  right, the `minecraft.command.<name>` permission or operator status. So the server's permission
+  alone does not get past a protected player or the longest duration. Tab completion there is
+  still Minecraft's; type `/soulbans ban` to get SoulBans'.
+- The console keeps `/minecraft:ban`, `/minecraft:kick`, `/minecraft:pardon` and selectors such
+  as `/kick @a`. Players cannot use selectors with these four commands.
+- A ban that gets into the server's list another way, by `/minecraft:ban` on the console or by
+  another plugin, is taken into SoulBans' records within five seconds. **Lift bans with
+  `/unban` or `/pardon`**: a ban removed from the server's list alone is put back.
+- `/ban-ip`, `/pardon-ip` and `/banlist ips` stay Minecraft's. `/ban-ip` with a player's name
+  also kicks a protected player; grant `minecraft.command.ban-ip` with that in mind.
+- Commands run through `/execute`, functions or command blocks are not handed over.
+
+## The server's ban list
+
+Every ban in force has an entry in `banned-players.json`, its reason marked like
+`Spam (SoulBans #12, ends 2026-12-30 14:05 UTC)`. SoulBans still shows its own ban screen. If the
+plugin is removed or cannot be loaded, the server keeps these players out on its own, **timed
+bans too, until `/pardon`**. See [docs/DATA.md](docs/DATA.md).
+
+## Rights
+
+All rights are for operators unless a permission plugin such as soulshale-perms says otherwise.
+Besides the rights of the commands:
+
+| Right | What it allows |
+|---|---|
+| `soulbans.notify` | Read what other moderators do |
+| `soulbans.unlimited` | Punish permanently or longer than `moderator-max-duration`, and lift such punishments |
+| `soulbans.exempt` | Cannot be punished by players (the console still can) |
+| `soulbans.admin` | Reload and recover, lift an own punishment, and join while the records are damaged |
+
+Without `soulbans.unlimited` nobody lifts a ban, chat ban or timeout that was given for longer
+than `moderator-max-duration`. Warnings can be taken back with `soulbans.unwarn` however long they
+count. Nobody lifts their own punishment without `soulbans.admin`.
+
+In the menu, the list of banned players needs `soulbans.banlist`, the list of silenced players and
+the records shown on a player's head need `soulbans.history`.
+
+## Placeholders
+
+With [soulshale-placeholders](https://github.com/MobilGame06/soulshale-placeholders), or any
+plugin that resolves through the server, these work in other plugins' texts. They never carry
+reasons or moderator names. SoulBans runs without it.
+
+| Placeholder | Example | Meaning |
+|---|---|---|
+| `%soulbans_muted%` | `yes` | A chat ban is in force |
+| `%soulbans_timeout%` | `no` | A timeout is in force |
+| `%soulbans_silenced%` | `yes` | Either of the two |
+| `%soulbans_silence_left%` | `59m 56s` | Time left, `permanent`, or `-` |
+| `%soulbans_warnings%` | `2` | Warnings in force |
+| `%soulbans_punishments%` | `9` | Entries in the history |
+| `%soulbans_active_bans%` | `2` | Bans in force on the server |
+
+## Configuration
+
+`plugins/soulbans/config.toml` sets durations, the muted commands, the warning steps and the
+choices of the menu; the files in `plugins/soulbans/lang/` hold every text, the ban screen among
+them. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+
+## Limits
+
+- A silenced player cannot chat, use the commands listed in `muted-commands`, write signs, edit
+  books or name items on an anvil. Other ways to write text are not covered. Add the message
+  commands of your other plugins to `muted-commands`.
+- Signs and books were not tried in a live game; they use the server's events for them.
+- Replies to commands run through RCON or the control socket appear in the server log, not in
+  the command's answer.
+- Punishments are kept by account ID. On a server in offline mode a new name is a new account.
+
+## Build
+
+```bash
+cargo test
+scripts/package.sh   # dist/soulbans-<version>.soul and dist/SHA256SUMS
+```
+
+Rust is picked up from `rust-toolchain.toml`. With `cargo-zigbuild` and zig installed the library
+is built for glibc 2.28.
+
+## License
+
+Apache-2.0, see [LICENSE](LICENSE). The licences of the libraries in the package are in
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES). The MegaPanel name and logo are not covered by the
+Apache-2.0 license.
+
+---
+Made by [MegaPanel](https://megapanel.cloud/) · Host your Soulshale server now at [megapanel.cloud](https://megapanel.cloud/)
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
