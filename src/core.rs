@@ -1,5 +1,7 @@
 //! The state every callback shares. Its locks are never held across a call into the server.
 
+mod forget;
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,8 +13,10 @@ use soulshale_plugin::{error, scheduler, warn};
 use crate::config::{self, Settings};
 use crate::logic::book::{Book, Entry, Punishment};
 use crate::logic::journal as lines;
+use crate::logic::pardons::Pardons;
 use crate::logic::restore::restore;
 use crate::menus::Session;
+use crate::protection::Staff;
 use crate::storage::files;
 use crate::storage::journal::Journal;
 use crate::texts::{self, Texts};
@@ -25,11 +29,15 @@ pub struct Core {
     journal: Journal,
     /// What a lockdown records, until the records are sound again.
     held: Journal,
+    /// Bans being lifted.
+    pub pardons: Mutex<Pardons>,
+    /// Who is protected from punishments.
+    pub staff: Staff,
     /// When this start was.
     pub started: u64,
     /// The plugin is stopping: long work ends.
     pub stopping: AtomicBool,
-    /// Records are unreadable: only administrators join until someone decides.
+    /// Records are unreadable: only operators join until someone decides.
     lockdown: AtomicBool,
     /// A look at the server's ban list is under way.
     pub syncing: AtomicBool,
@@ -103,6 +111,8 @@ impl Core {
         let core = Core {
             journal: Journal::new(&dir),
             held: Journal::of_lockdown(&dir),
+            pardons: Mutex::default(),
+            staff: Staff::open(&dir),
             started: now(),
             stopping: AtomicBool::new(false),
             dir,
@@ -122,6 +132,7 @@ impl Core {
     fn load_records(&self) {
         let mut book = self.read_records();
         self.take_held(&mut book);
+        book.reserve(forget::last_id(&self.dir));
         *lock(&self.book) = book;
     }
 
@@ -130,7 +141,7 @@ impl Core {
         let bytes = match self.journal.read() {
             Ok(bytes) => bytes,
             Err(e) => {
-                error!("{path} CANNOT BE READ ({e}): only administrators can join");
+                error!("{path} CANNOT BE READ ({e}): only operators can join");
                 self.lockdown.store(true, Ordering::Release);
                 // The ids in the file are unknown: minutes since 1970 are far past them, and
                 // past what an earlier start like this one gave.
@@ -149,7 +160,7 @@ impl Core {
         }
         if !loaded.bad.is_empty() {
             error!(
-                "{path} is DAMAGED (lines {:?}): bans may be missing, so only administrators \
+                "{path} is DAMAGED (lines {:?}): bans may be missing, so only operators \
                  can join. Repair the file and restart, or run /soulbans recover to continue \
                  with the readable records",
                 loaded.bad
@@ -236,6 +247,7 @@ impl Core {
         for entry in restore(&mut loaded.book, &known) {
             self.journal.queue(&lines::line(&entry));
         }
+        loaded.book.reserve(forget::last_id(&self.dir));
         *book = loaded.book;
         self.journal.flush()?;
         self.held.flush()?;

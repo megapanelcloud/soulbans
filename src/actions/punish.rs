@@ -6,9 +6,11 @@ use soulshale_plugin::{Player, Uuid, warn};
 
 use super::{Refusal, Target, is_online, may, node, notify};
 use crate::core::{Core, now};
-use crate::logic::book::{Actor, Entry, Kind, Lift, Punishment};
+use crate::logic::book::{Actor, Book, Entry, Kind, Lift, Punishment};
 use crate::logic::duration::Length;
+use crate::logic::protection::Protection;
 use crate::logic::rules::{self, Escalation, TooLong};
+use crate::protection;
 
 #[derive(Clone, Debug)]
 pub struct Request {
@@ -54,11 +56,31 @@ pub fn punish(core: &Arc<Core>, by: &Actor, request: &Request) -> Result<Punishm
         return Err(Refusal::Own);
     }
     // The console is the server's owner: nothing protects from it.
-    if who.is_some() && may(Some(target), "exempt") {
+    let protection = match who {
+        Some(_) => protection::check(core, target),
+        None => Protection::Free,
+    };
+    if protection == Protection::Protected {
         return Err(Refusal::Exempt);
     }
     let length = length_of(core, by, request)?;
-    apply(core, by, request, length, false)
+    let punishment = apply(core, by, request, length, false)?;
+    if protection == Protection::Unknown {
+        core.say(who, "notify.unchecked", &[("player", &request.target.name)]);
+    }
+    Ok(punishment)
+}
+
+/// Seconds until a moderator may warn this player again.
+fn warning_wait(core: &Core, by: &Actor, book: &Book, target: u128, at: u64) -> Option<u64> {
+    let interval = core.settings().warning_interval?;
+    let warnings = book.history(target).iter();
+    let last = warnings
+        .filter(|p| p.kind == Kind::Warning)
+        .map(|p| p.at)
+        .max();
+    // The console is the server's owner here, too.
+    by.id.and(rules::wait_left(last, at, interval))
 }
 
 /// Records a punishment that is allowed and carries it out.
@@ -78,6 +100,12 @@ fn apply(
     let locale = core.locale(target.to_u128());
     let at = now();
     let punishment = core.change(|change| {
+        // Checked and recorded in one step: two moderators cannot both be first.
+        if kind == Kind::Warning
+            && let Some(left) = warning_wait(core, by, &change.book, target.to_u128(), at)
+        {
+            return Err(Refusal::TooSoon(left));
+        }
         let in_force = matches!(kind, Kind::Ban | Kind::Mute | Kind::Timeout)
             .then(|| change.book.longest(target.to_u128(), kind, at))
             .flatten();

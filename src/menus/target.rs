@@ -95,7 +95,8 @@ fn lifts(canvas: &mut Canvas<'_>, who: &Target) -> Result<()> {
         let right = format!("un{}", actions::node(kind));
         if in_force && actions::may(Some(canvas.viewer), &right) {
             let key = format!("menu.action.{right}");
-            let lift = Button::Lift(who.clone(), kind, None);
+            let from = Screen::Player(who.clone());
+            let lift = super::lift::ask(who, kind, None, from);
             canvas.button(slot, "minecraft:lime_dye", &key, lift)?;
         }
     }
@@ -183,7 +184,8 @@ pub fn confirm(canvas: &mut Canvas<'_>, draft: &Draft) -> Result<String> {
     );
     canvas.put(13, &head, None)?;
     let punish = Button::Punish(draft.clone());
-    canvas.button(31, "minecraft:lime_concrete", "menu.confirm", punish)?;
+    // No choice of the screen before is on this slot: a double click confirms nothing.
+    canvas.button(40, "minecraft:lime_concrete", "menu.confirm", punish)?;
     back_to_player(canvas, &draft.target)?;
     Ok(title(canvas, "menu.ask-confirm", draft))
 }

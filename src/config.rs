@@ -19,6 +19,7 @@ struct File {
     moderator_max_duration: String,
     timeout_max: String,
     warning_expiry: String,
+    warning_interval: String,
     muted_commands: Vec<String>,
     muted_signs: bool,
     muted_books: bool,
@@ -35,6 +36,7 @@ impl Default for File {
             moderator_max_duration: "7d".to_owned(),
             timeout_max: "7d".to_owned(),
             warning_expiry: "30d".to_owned(),
+            warning_interval: "1m".to_owned(),
             muted_commands: [
                 "msg", "tell", "w", "me", "teammsg", "tm", "say", "r", "reply",
             ]
@@ -86,6 +88,8 @@ pub struct Settings {
     pub timeout_max: u64,
     /// In seconds; none: warnings stay.
     pub warning_expiry: Option<u64>,
+    /// In seconds; none: moderators may warn a player as fast as they like.
+    pub warning_interval: Option<u64>,
     pub muted_commands: Vec<String>,
     pub muted_signs: bool,
     pub muted_books: bool,
@@ -129,6 +133,8 @@ fn build(file: File) -> (Settings, Vec<String>) {
     let timeout_max = seconds("timeout-max", &file.timeout_max, 604_800);
     let warning_expiry = (!file.warning_expiry.eq_ignore_ascii_case("never"))
         .then(|| seconds("warning-expiry", &file.warning_expiry, 2_592_000));
+    let warning_interval = (!file.warning_interval.eq_ignore_ascii_case("off"))
+        .then(|| seconds("warning-interval", &file.warning_interval, 60));
     let mut lengths = |key: &str, values: &[String]| -> Vec<Length> {
         let read = values.iter().filter_map(|v| {
             let length = duration::parse(v);
@@ -149,6 +155,7 @@ fn build(file: File) -> (Settings, Vec<String>) {
         moderator_max,
         timeout_max,
         warning_expiry,
+        warning_interval,
         muted_commands: file.muted_commands,
         muted_signs: file.muted_signs,
         muted_books: file.muted_books,
@@ -198,6 +205,11 @@ mod tests {
         assert_eq!(settings.escalation.len(), 2);
         assert_eq!(settings.moderator_max, 604_800);
         assert_eq!(settings.warning_expiry, Some(2_592_000));
+        assert_eq!(settings.warning_interval, Some(60));
+        assert_eq!(
+            read("warning-interval = 'off'").unwrap().0.warning_interval,
+            None
+        );
         assert_eq!(settings.timeouts.len(), 4);
     }
 

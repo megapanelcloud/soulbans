@@ -3,6 +3,7 @@
 
 mod draw;
 mod history;
+mod lift;
 mod players;
 mod target;
 
@@ -38,12 +39,25 @@ pub struct Draft {
 
 #[derive(Clone, Debug)]
 pub enum Screen {
-    Players { filter: Filter, page: usize },
+    Players {
+        filter: Filter,
+        page: usize,
+    },
     Player(Target),
     Length(Draft),
     Reason(Draft),
     Confirm(Draft),
-    History { target: Target, page: usize },
+    History {
+        target: Target,
+        page: usize,
+    },
+    /// Asks before lifting; `from` is where to go back to.
+    Lift {
+        target: Target,
+        kind: Kind,
+        id: Option<u64>,
+        from: Box<Screen>,
+    },
 }
 
 /// What a click on a slot does.
@@ -125,8 +139,12 @@ pub fn click(core: &Arc<Core>, ctx: &Ctx<'_>, viewer: Uuid, slot: u8) -> Result<
             if let Err(why) = actions::lift(core, &by, &target, kind, id) {
                 core.refuse(Some(viewer), why, &target.name);
             }
-            // The same screen, with what is true now.
-            show(core, ctx, viewer, screen)
+            // Back to where it was asked for, with what is true now.
+            let back = match screen {
+                Screen::Lift { from, .. } => *from,
+                other => other,
+            };
+            show(core, ctx, viewer, back)
         }
     }
 }

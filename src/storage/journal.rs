@@ -27,6 +27,11 @@ impl Journal {
         Journal::named(data_dir, "lockdown.jsonl")
     }
 
+    /// Who was protected from punishments when last seen.
+    pub fn of_protection(data_dir: &Path) -> Journal {
+        Journal::named(data_dir, "protection.jsonl")
+    }
+
     fn named(data_dir: &Path, name: &str) -> Journal {
         Journal {
             path: data_dir.join("data").join(name),
@@ -128,9 +133,9 @@ impl Journal {
     }
 
     /// Replaces the whole file in one step.
-    pub fn rewrite(&self, text: &str) -> io::Result<()> {
+    pub fn rewrite(&self, content: impl AsRef<[u8]>) -> io::Result<()> {
         let _disk = self.disk.lock().unwrap_or_else(PoisonError::into_inner);
-        super::files::replace(&self.path, text)
+        super::files::replace(&self.path, content)
     }
 }
 

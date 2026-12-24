@@ -46,6 +46,15 @@ pub fn step(steps: &[Step], count: usize) -> Option<&Step> {
     steps.iter().find(|s| s.warnings == count)
 }
 
+/// Seconds left of the wait between two warnings of a player, the last given at `last`; none
+/// when the next one may be given. Times in milliseconds, the wait in seconds.
+pub fn wait_left(last: Option<u64>, now: u64, wait: u64) -> Option<u64> {
+    // A clock set back must not stretch the wait.
+    let passed = now.abs_diff(last?);
+    let left = wait.saturating_mul(1000).saturating_sub(passed);
+    (left > 0).then(|| left.div_ceil(1000))
+}
+
 /// Whether a command line (without `/`) is one of the commands that talk, in any namespace.
 pub fn is_chat_command(line: &str, commands: &[String]) -> bool {
     let word = line.split_whitespace().next().unwrap_or_default();
@@ -152,6 +161,15 @@ mod tests {
         assert!(step(&steps, 2).is_none());
         assert_eq!(step(&steps, 3), steps.first());
         assert!(step(&steps, 4).is_none());
+    }
+
+    #[test]
+    fn warnings_of_a_player_keep_their_distance() {
+        assert_eq!(wait_left(None, 5000, 60), None);
+        assert_eq!(wait_left(Some(5000), 5000, 60), Some(60));
+        assert_eq!(wait_left(Some(5000), 64_001, 60), Some(1));
+        assert_eq!(wait_left(Some(5000), 65_000, 60), None);
+        assert_eq!(wait_left(Some(3_600_000), 5000, 60), None);
     }
 
     #[test]

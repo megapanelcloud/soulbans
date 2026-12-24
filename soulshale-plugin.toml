@@ -3,4 +3,4 @@ format = 1
 name = "SoulBans"
 description = "Moderation: bans, kicks, timeouts, chat bans and warnings with reasons, durations, history, a menu and editable ban screen."
 image = "docs/images/icon.png"
-category = "moderation"
+category = "administration"

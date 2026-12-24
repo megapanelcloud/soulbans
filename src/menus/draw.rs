@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use soulshale_plugin::{ItemMeta, ItemStack, Profile, Result, Text, Uuid};
 
-use super::{Button, Page, SIZE, Screen, history, players, target};
+use super::{Button, Page, SIZE, Screen, history, lift, players, target};
 use crate::core::Core;
 
 /// A screen being filled for one reader.
@@ -92,6 +92,12 @@ pub fn page(core: &Arc<Core>, viewer: Uuid, screen: &Screen) -> Result<Page> {
         Screen::Reason(draft) => target::reasons(&mut canvas, draft)?,
         Screen::Confirm(draft) => target::confirm(&mut canvas, draft)?,
         Screen::History { target, page } => history::draw(&mut canvas, target, *page)?,
+        Screen::Lift {
+            target,
+            kind,
+            id,
+            from,
+        } => lift::draw(&mut canvas, target, *kind, *id, from)?,
     };
     Ok(Page {
         title: Text::mini(&title),

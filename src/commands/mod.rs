@@ -1,6 +1,7 @@
 //! The commands. `/ban`, `/kick`, `/pardon` and `/banlist` take the place of the server's.
 
 mod admin;
+mod delete;
 mod lift;
 mod punish;
 mod records;

@@ -71,7 +71,11 @@ pub fn draw(canvas: &mut Canvas<'_>, target: &Target, page: usize) -> Result<Str
         let icon = entry(canvas, p, lift);
         // Lifting a ban, mute or timeout ends all of that kind; a warning only itself.
         let id = (p.kind == Kind::Warning).then_some(p.id);
-        let button = lift.then(|| Button::Lift(target.clone(), p.kind, id));
+        let from = Screen::History {
+            target: target.clone(),
+            page,
+        };
+        let button = lift.then(|| super::lift::ask(target, p.kind, id, from));
         canvas.put(slot, &icon, button)?;
     }
     let go = |page| {

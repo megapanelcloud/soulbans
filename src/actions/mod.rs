@@ -40,6 +40,8 @@ pub enum Refusal {
     Already(u64),
     Nothing,
     Offline,
+    /// Seconds until the player may be warned again.
+    TooSoon(u64),
 }
 
 /// The node of the right to punish this way; `un` in front lifts it.
@@ -101,6 +103,7 @@ impl Refusal {
             Refusal::Already(id) => ("error.already", vec![("id", id.to_string())]),
             Refusal::Nothing => ("error.nothing", Vec::new()),
             Refusal::Offline => ("error.offline", Vec::new()),
+            Refusal::TooSoon(left) => ("error.too-soon", vec![("left", short(left))]),
         }
     }
 }

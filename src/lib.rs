@@ -10,6 +10,7 @@ mod logic;
 mod menus;
 mod messages;
 mod placeholders;
+mod protection;
 mod storage;
 mod texts;
 mod vanilla;
@@ -73,6 +74,7 @@ impl ConcurrentPlugin for SoulBans {
         self.core.stopping.store(true, Ordering::Release);
         menus::close_all(&self.core, ctx);
         vanilla::finish(&self.core);
+        self.core.staff.write();
         self.core.flush();
         Ok(())
     }

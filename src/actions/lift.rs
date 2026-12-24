@@ -5,7 +5,7 @@ use std::sync::Arc;
 use soulshale_plugin::{OfflinePlayer, warn};
 
 use super::{Refusal, Target, is_online, may, node, notify};
-use crate::core::{Core, now};
+use crate::core::{Core, lock, now};
 use crate::logic::book::{Actor, Entry, Kind, Lift};
 use crate::logic::rules::{may_lift, own_lift};
 
@@ -34,6 +34,9 @@ pub fn lift(
         crate::vanilla::take_over(core, target.uuid);
     }
     let at = now();
+    if kind == Kind::Ban {
+        lock(&core.pardons).begin(uuid);
+    }
     let lifted = core.change(|change| {
         let mut active = change.book.all_active(uuid, kind, at);
         active.retain(|p| id.is_none_or(|id| p.id == id));
@@ -49,12 +52,18 @@ pub fn lift(
             change.record(&Entry::Lift { id, lift });
         }
         Ok(ids)
-    })?;
+    });
+    if kind == Kind::Ban {
+        if lifted.as_ref().is_ok_and(|ids| !ids.is_empty()) {
+            pardon(target);
+            lock(&core.pardons).done(uuid, now());
+        } else {
+            lock(&core.pardons).cancel(uuid);
+        }
+    }
+    let lifted = lifted?;
     if lifted.is_empty() {
         return Err(Refusal::Nothing);
-    }
-    if kind == Kind::Ban {
-        pardon(target);
     }
     if matches!(kind, Kind::Mute | Kind::Timeout) && is_online(target.uuid) {
         let key = format!("you.lifted.{}", kind.word());

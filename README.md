@@ -18,9 +18,9 @@ moderators. A native plugin, written from scratch for Soulshale.
   duration such as `10m`, `2h`, `7d` or `1d12h`. Bans and chat bans can be permanent.
 - **Works on players who are offline**, including names the server has never seen.
 - **Early lifting**, and a history per player that keeps everything: who, when, why, how long,
-  lifted by whom.
+  lifted by whom. It can be deleted on request.
 - **Moderator menu** (`/punish`): pick a player, an action, a duration and a reason from the
-  config, read the history, lift what is in force.
+  config, read the history, lift what is in force (after a question).
 - **Warning steps**: an automatic timeout or ban at a number of warnings.
 - **Rights per action**, a longest duration for moderators, and a right that protects staff.
 - **Ban screen and messages** are yours to edit, in colour, in English and German, and every
@@ -50,9 +50,11 @@ to show the line breaks of the ban screen.</sub>
 
 **Updating:** replace the old `.soul` file and restart. Bans given with 0.1.0 are copied to the
 server's ban list after that start, 200 every five seconds. Your `config.toml` and `lang/` files stay as they are.
+After an update from 0.1.3 or older, staff with `soulbans.exempt` are protected while away once each has
+joined.
 
-The server needs Linux on x86-64 and Soulshale `v0.1.0-beta.37+mc26.4.1` or newer. Tested with
-beta.37 and beta.38.
+The server needs Linux on x86-64 and Soulshale `v0.1.0-beta.37+mc26.4.1` or newer. This version is
+tested with beta.38.
 
 ## Commands
 
@@ -70,13 +72,14 @@ optional.
 | `/untimeout <player>` | Lift a timeout | `soulbans.untimeout` |
 | `/mute <player> [duration] [reason]`, `/chatban` | Chat ban | `soulbans.mute` |
 | `/unmute <player>`, `/unchatban` | Lift a chat ban | `soulbans.unmute` |
-| `/warn <player> [reason]` | Warn, also in absence | `soulbans.warn` |
+| `/warn <player> [reason]` | Warn, also in absence; can end in a ban, see [Rights](#rights) | `soulbans.warn` |
 | `/unwarn <player> [number]` | Take back the latest or the numbered warning | `soulbans.unwarn` |
 | `/history <player> [page]` | Everything recorded about a player | `soulbans.history` |
 | `/banlist [page]` | Bans in force | `soulbans.banlist` |
 | `/punish [player]` | The menu | `soulbans.menu` |
 | `/soulbans reload` | Read `config.toml` and `lang/` anew | `soulbans.admin` |
 | `/soulbans recover` | Continue with damaged records, see [docs/DATA.md](docs/DATA.md) | `soulbans.admin` |
+| `/soulbans deletehistory <player> [confirm]` | Delete a player's history for good. Without `confirm` it only says what would go. Punishments in force stay, see [docs/DATA.md](docs/DATA.md#deleting-a-players-history) | `soulbans.admin` |
 
 ### `/ban`, `/kick`, `/pardon` and `/banlist`
 
@@ -118,7 +121,27 @@ Besides the rights of the commands:
 | `soulbans.notify` | Read what other moderators do |
 | `soulbans.unlimited` | Punish permanently or longer than `moderator-max-duration`, and lift such punishments |
 | `soulbans.exempt` | Cannot be punished by players (the console still can) |
-| `soulbans.admin` | Reload and recover, lift an own punishment, and join while the records are damaged |
+| `soulbans.admin` | Reload and recover, delete a history, lift an own punishment |
+
+**`soulbans.warn` can ban.** The warning steps are the server owner's setting and apply whatever
+other rights the moderator has: with the shipped `config.toml` the third warning in force is a
+timeout of one hour and the fifth a ban of one day. Between two warnings of the same player,
+whoever gives them, lies at least `warning-interval` (one minute; the console does not wait).
+Change or remove the steps if warnings must never punish.
+
+**Protected players who are away.** Permission plugins such as soulshale-perms only answer for
+players who are online. SoulBans therefore remembers for each player whether they had
+`soulbans.exempt` when it last saw them (on joining and leaving) and goes by that while they are
+away:
+
+- A right given or taken while a player is away counts from their next join. Operators are
+  protected at once; somebody who lost operator status stays protected until the next join.
+- A player SoulBans has not seen since 0.1.4 can be punished; the moderator is told that
+  protection could not be checked. After an update, staff are covered once each has joined.
+- The console can always punish.
+
+**Damaged records.** While they are damaged only operators can join. With soulshale-perms the
+right `soulbans.admin` alone is not enough: rights are only loaded after the login check.
 
 Without `soulbans.unlimited` nobody lifts a ban, chat ban or timeout that was given for longer
 than `moderator-max-duration`. Warnings can be taken back with `soulbans.unwarn` however long they
@@ -154,6 +177,8 @@ them. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 - A silenced player cannot chat, use the commands listed in `muted-commands`, write signs, edit
   books or name items on an anvil. Other ways to write text are not covered. Add the message
   commands of your other plugins to `muted-commands`.
+- A chat ban or timeout does **not** apply to voice chat: a silenced player can still talk
+  through a voice chat plugin or mod.
 - Replies to commands run through RCON or the control socket appear in the server log, not in
   the command's answer.
 - Punishments are kept by account ID. On a server in offline mode a new name is a new account.

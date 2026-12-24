@@ -25,6 +25,7 @@
   "notify.lift.timeout": "<white>{moderator}</white> <gray>lifted the timeout of</gray> <white>{player}</white>",
   "notify.lift.mute": "<white>{moderator}</white> <gray>lifted the chat ban of</gray> <white>{player}</white>",
   "notify.lift.warning": "<white>{moderator}</white> <gray>lifted warning #{id} of</gray> <white>{player}</white>",
+  "notify.unchecked": "<yellow><bold>Protection not checked:</bold></yellow> <white>{player}</white> <gray>has not been seen here since SoulBans remembers who is protected. If they are staff, take it back.</gray>",
 
   "error.no-permission": "<red>You may not do that.</red>",
   "error.unknown-player": "<red>No player called {player} is known here.</red>",
@@ -39,6 +40,7 @@
   "error.already": "<red>{player} already has this punishment (#{id}). Lift it first.</red>",
   "error.nothing": "<red>{player} has nothing of that kind to lift.</red>",
   "error.offline": "<red>{player} is not online.</red>",
+  "error.too-soon": "<red>{player} was just warned. The next warning is possible in {left}.</red>",
   "error.players-only": "<red>Only players can open the menu.</red>",
   "error.failed": "<red>That did not work. The server log says why.</red>",
 
@@ -65,9 +67,12 @@
   "reason.warnings": "Reached {count} warnings",
   "console": "Console",
 
+  "delete.preview": "<gold>{player}: history entries to delete for good: {count}; in force and staying: {active}.</gold> <gray>To do it: /soulbans deletehistory {player} confirm</gray>",
+  "delete.done": "<green>History entries of {player} deleted: {count}.</green> <gray>Punishments in force are not deleted and stay in force: {active}.</gray>",
+  "delete.lockdown": "<red>The records are damaged and are not rewritten. Run /soulbans recover first.</red>",
   "admin.reloaded": "<green>SoulBans reloaded.</green>",
   "admin.problem": "<yellow>{problem}</yellow>",
-  "admin.lockdown": "<red>SoulBans cannot read parts of its records. Only administrators can join. Check the server log, then run /soulbans recover.</red>",
+  "admin.lockdown": "<red>SoulBans cannot read parts of its records. Only operators can join. Check the server log, then run /soulbans recover.</red>",
   "admin.recovered": "<green>Continuing with the readable records. Players can join again.</green>",
   "admin.nothing-to-recover": "<gray>The records are fine.</gray>",
 
@@ -79,6 +84,7 @@
   "menu.ask-length": "{action}: how long?",
   "menu.ask-reason": "{action}: why?",
   "menu.ask-confirm": "{action} {player}?",
+  "menu.ask-lift": "{action} of {player}: lift it?",
   "menu.history": "History of {player}",
   "menu.click-player": "<yellow>Click to punish or look up</yellow>",
   "menu.offline-hint": "<gray>For offline players: /punish <<name>></gray>",

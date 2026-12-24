@@ -2,6 +2,31 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.1.4
+
+Behaviour changes:
+
+- Players with `soulbans.exempt` stay protected while they are offline, also with
+  soulshale-perms: SoulBans remembers who had the right. For a player it has not seen since this
+  version, the moderator is told that protection could not be checked.
+- A player can only be warned once a minute, all moderators together (`warning-interval`).
+- Lifting in the menu asks first. The confirm button of a punishment moved one row down, so that
+  a double click on a reason cannot reach it.
+
+New:
+
+- `/soulbans deletehistory <player> confirm` deletes a player's history except what is in force
+  (`soulbans.admin`).
+
+Fixes:
+
+- Two moderators lifting the same ban of the server's list at once no longer put it back.
+- A long list of missing bans in the log names the first 20.
+- Directory category `administration`.
+
+Documented: `soulbans.warn` can end in a ban through the warning steps, chat bans do not cover
+voice chat, only operators join while the records are damaged, and what an older backup does.
+
 ## 0.1.3
 
 Fixes:

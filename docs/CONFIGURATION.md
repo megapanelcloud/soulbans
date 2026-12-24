@@ -23,6 +23,7 @@ A first word of a command that starts with a number and is no duration, such as 
 | `moderator-max-duration` | `"7d"` | Longest punishment given or lifted without `soulbans.unlimited` |
 | `timeout-max` | `"7d"` | Longest timeout for anyone |
 | `warning-expiry` | `"30d"` | When warnings stop counting; `"never"` keeps them |
+| `warning-interval` | `"1m"` | Shortest time between two warnings of the same player, all moderators together; `"off"` for none. The console does not wait |
 | `muted-commands` | `msg`, `tell`, `w`, `me`, `teammsg`, `tm`, `say`, `r`, `reply` | Commands a silenced player cannot use, in any namespace |
 | `muted-signs`, `muted-books` | `true` | Keep silenced players from writing signs and books |
 | `muted-anvils` | `true` | Give silenced players no anvil result under a new name |
@@ -35,6 +36,9 @@ warnings = 3
 action = "timeout"   # kick, timeout, mute or ban
 duration = "1h"      # not for kick; "perm" for mute and ban
 ```
+
+Steps punish on their own authority: whoever may warn (`soulbans.warn`) can bring a player to
+any step, a ban included, without holding the right for that punishment.
 
 A step applies when a player reaches exactly that number of warnings in force. If a shorter
 punishment of the same kind is running, the step's replaces it. Remove all blocks

@@ -169,12 +169,11 @@ pub fn pass<T>(items: impl IntoIterator<Item = T>, stop: &AtomicBool, mut write:
 }
 
 /// Milliseconds before a read of the list within which a lift may not have reached it yet.
-const LIFT_MARGIN: u64 = 2000;
+pub const LIFT_MARGIN: u64 = 2000;
 
-/// Whether what the list held for a player, as read at `read_at`, may be of a ban lifted since:
-/// taken over, it would ban again. The next pass reads anew.
-pub fn outdated(book: &Book, player: u128, read_at: u64) -> bool {
-    let since = read_at.saturating_sub(LIFT_MARGIN);
+/// Whether what the list held for a player may be of a ban lifted since `since`: taken over, it
+/// would ban again. The next pass reads anew.
+pub fn outdated(book: &Book, player: u128, since: u64) -> bool {
     let lifted = |p: &Punishment| p.lifted.as_ref().is_some_and(|l| l.at >= since);
     book.history(player)
         .iter()
@@ -182,7 +181,7 @@ pub fn outdated(book: &Book, player: u128, read_at: u64) -> bool {
 }
 
 /// Missing bans named one by one in the log; more at once are only counted.
-const NAMED: usize = 20;
+pub const NAMED: usize = 20;
 
 /// What the log says about bans the list lacks.
 #[derive(Debug, PartialEq, Eq)]

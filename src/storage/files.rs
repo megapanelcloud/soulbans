@@ -2,19 +2,19 @@
 
 use std::fs::{self, File};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Longest language file read, in bytes.
 const MAX_FILE: u64 = 1024 * 1024;
 
 /// Writes a new content so that after a crash the file holds the old or the new one.
-pub fn replace(path: &Path, text: &str) -> io::Result<()> {
+pub fn replace(path: &Path, content: impl AsRef<[u8]>) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
     let next = path.with_extension("tmp");
     let mut file = File::create(&next)?;
-    file.write_all(text.as_bytes())?;
+    file.write_all(content.as_ref())?;
     file.sync_all()?;
     fs::rename(&next, path)
 }
@@ -24,6 +24,29 @@ pub fn read_text(path: &Path) -> io::Result<String> {
         return Err(io::Error::other("the file is larger than 1 MiB"));
     }
     fs::read_to_string(path)
+}
+
+/// What the plugin keeps of the records besides the records: the copies of damaged files, a
+/// lockdown's records and files a crash left half written.
+pub fn copies(data: &Path) -> io::Result<Vec<PathBuf>> {
+    let entries = match fs::read_dir(data) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    let copy = |name: &str| {
+        name.starts_with("journal.damaged-")
+            || name.starts_with("lockdown.")
+            || name == "journal.tmp"
+    };
+    let mut found = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        if entry.file_name().to_str().is_some_and(copy) {
+            found.push(entry.path());
+        }
+    }
+    Ok(found)
 }
 
 /// Writes the files that do not exist yet.
@@ -60,8 +83,6 @@ pub fn languages(folder: &Path) -> (Vec<(String, String)>, Vec<String>) {
 
 #[cfg(test)]
 pub mod tests {
-    use std::path::PathBuf;
-
     use super::*;
 
     /// A folder of its own that goes away with the test.

@@ -5,8 +5,14 @@
 `plugins/soulbans/data/journal.jsonl` holds every punishment, one change per line, and is only
 appended to. It is written in the background right after each action, and synced to disk, so a
 crash of the server costs at most an action of that very moment. Copy the file to back it up.
+Putting back an older copy sets everything to its state: later mutes are gone and bans lifted
+since count again.
 
 It contains account IDs, player names, moderator names, reasons and times. No IP addresses.
+
+`data/protection.jsonl` has a line with an account ID and yes or no: whether the player had
+`soulbans.exempt` when last seen. `data/last-id`, written when a history is deleted, holds the
+highest punishment number ever given, so that no number is used twice.
 
 If the file is missing, after a move for example, SoulBans takes the bans on the server's list
 back into new records and warns in the log. Mutes, warnings and the history are only in this file.
@@ -20,8 +26,9 @@ It then
 
 - writes an error to the log,
 - keeps a copy as `journal.damaged-<time>.jsonl`, and
-- lets only players with `soulbans.admin` join. Everyone else is told that the server cannot check
-  its bans right now.
+- lets only operators join. Everyone else is told that the server cannot check its bans right
+  now. (A permission plugin that already answers at login could let `soulbans.admin` in;
+  soulshale-perms loads rights only afterwards.)
 
 While this lasts, nothing is taken from or removed from the server's ban list, except by lifting a
 ban. Bans given now are copied to the list at once, and everything recorded now is also kept in
@@ -38,6 +45,23 @@ What was only in unreadable or missing lines is gone, except bans that are still
 list: those are taken back. **A lost lift makes its punishment count again.** `recover` names in
 the log every ban in force that the server's list did not have; check these and lift them again
 with `/unban` if needed.
+
+## Deleting a player's history
+
+`/soulbans deletehistory <player> confirm` (right `soulbans.admin`) removes for good every entry
+of the player that is no longer in force: kicks and ended or lifted punishments. **Punishments
+in force stay and stay in force**; lift them first if they shall go too. The same is removed
+from `data/journal.jsonl`; `data/lockdown.jsonl` and the `*.damaged-*.jsonl` copies lose every
+readable line about the player, those of punishments in force included. It is refused while the
+records are damaged.
+
+What remains:
+
+- punishments in force, in the records and on the server's ban list,
+- lines of a damaged copy that cannot be read: delete the copy if in doubt,
+- the line in `data/protection.jsonl` (account ID and yes or no),
+- the player's name as the *moderator* of other players' punishments,
+- the server's own logs, and backups that you or your host made.
 
 ## The server's ban list
 

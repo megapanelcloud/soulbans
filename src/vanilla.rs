@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use soulshale_plugin::abi::server::{AccessEntry, access_list};
 use soulshale_plugin::{OfflinePlayer, Owner, Result, Uuid, error, info, raw, scheduler, warn};
 
-use crate::core::{Core, now};
+use crate::core::{Core, lock, now};
 use crate::logic::book::{Actor, Entry, Kind, Lift, Punishment};
 use crate::logic::mirror::{self, Import, News};
 use crate::logic::vanilla::{Listed, read};
@@ -99,7 +99,7 @@ fn bring_in_step(core: &Arc<Core>, skip_fresh: bool) -> Result<()> {
     }
     let taken = mirror::imports(&core.book(), &listed, now());
     if !taken.is_empty() {
-        import(core, &taken, Some(read_at));
+        import(core, &taken, read_at, mirror::LIFT_MARGIN);
         // On disk before the list's entries are replaced: a crash loses no ban.
         if !core.flush() {
             return Ok(());
@@ -132,9 +132,12 @@ fn write(core: &Core, add: Vec<Punishment>, listed: &[Listed], skip_fresh: bool)
     let missing = due.iter().filter(|ban| is_news(ban)).count();
     let news = mirror::news(missing, &core.backlog);
     if let News::Count(count) = news {
+        let names = due.iter().filter(|ban| is_news(ban)).take(mirror::NAMED);
+        let names: Vec<&str> = names.map(|ban| ban.name.as_str()).collect();
         info!(
             "{count} bans in force are not on the server's ban list and are put there, up to \
-             200 every five seconds; /banlist shows them"
+             200 every five seconds; among them: {}. /banlist shows them all",
+            names.join(", ")
         );
     }
     mirror::pass(due, &core.stopping, |ban| {
@@ -217,6 +220,7 @@ pub fn take_over(core: &Arc<Core>, player: Uuid) {
     if core.in_lockdown() || !OfflinePlayer::of(player).is_banned().unwrap_or(false) {
         return;
     }
+    let read_at = now();
     let listed = match listed() {
         Ok(listed) => listed,
         Err(e) => {
@@ -226,8 +230,8 @@ pub fn take_over(core: &Arc<Core>, player: Uuid) {
     };
     let taken = mirror::imports_of(&core.book(), &listed, player.to_u128(), now());
     if !taken.is_empty() {
-        // Whatever this takes over is lifted right after, so nothing is outdated.
-        import(core, &taken, None);
+        // No margin: a ban put there right after a lift is to be found.
+        import(core, &taken, read_at, 0);
     }
 }
 
@@ -260,11 +264,14 @@ pub fn recover(core: &Arc<Core>) -> std::io::Result<bool> {
 }
 
 /// Records the listed bans in one step; one in force that lasts as long stays as it is, and so
-/// does a lift made since the list was read at `read_at`.
-fn import(core: &Arc<Core>, taken: &[Import], read_at: Option<u64>) {
+/// does a lift made since `margin` milliseconds before the list was read at `read_at`.
+fn import(core: &Arc<Core>, taken: &[Import], read_at: u64, margin: u64) {
+    let since = read_at.saturating_sub(margin);
     core.change(|change| {
         for Import { ban, lost } in taken {
-            if read_at.is_some_and(|read| mirror::outdated(&change.book, ban.uuid, read)) {
+            if lock(&core.pardons).stale(ban.uuid, read_at)
+                || mirror::outdated(&change.book, ban.uuid, since)
+            {
                 continue;
             }
             let at = now();
@@ -331,7 +338,7 @@ mod tests {
             ban: entry,
             lost: false,
         }];
-        import(&core, &taken, None);
+        import(&core, &taken, now(), 0);
         let read_at = now();
         core.change(|change| {
             let id = change.book.next_id() - 1;
@@ -343,10 +350,10 @@ mod tests {
             assert!(change.record(&Entry::Lift { id, lift }));
         });
         // The pass that read the list before the lift.
-        import(&core, &taken, Some(read_at));
+        import(&core, &taken, read_at, mirror::LIFT_MARGIN);
         assert!(core.book().longest(5, Kind::Ban, now()).is_none());
         // A later read still has the entry: somebody banned again.
-        import(&core, &taken, Some(now() + 60_000));
+        import(&core, &taken, now() + 60_000, mirror::LIFT_MARGIN);
         assert!(core.book().longest(5, Kind::Ban, now()).is_some());
         std::fs::remove_dir_all(dir).unwrap();
     }

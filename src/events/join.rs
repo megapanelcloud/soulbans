@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use soulshale_plugin::event::{PlayerClientOptions, PlayerJoin};
+use soulshale_plugin::event::{PlayerClientOptions, PlayerJoin, PlayerLeave};
 use soulshale_plugin::{Concurrent, Load, Player, Priority, Result, Uuid};
 
 use super::login;
@@ -10,6 +10,7 @@ use crate::SoulBans;
 use crate::actions;
 use crate::core::{Core, now};
 use crate::logic::book::Entry;
+use crate::protection;
 
 /// Ticks until the client has told its language.
 const SETTLE: u64 = 40;
@@ -20,6 +21,13 @@ pub fn register(load: &mut Load<SoulBans, Concurrent>) -> Result<()> {
         this.core.set_locale(e.player().to_u128(), e.locale());
         Ok(())
     })?;
+    // First, while the permission plugin still has the player's rights.
+    load.on::<PlayerLeave>()
+        .priority(Priority::LOWEST)
+        .handle(|this, _, e| {
+            protection::note(&this.core, e.player());
+            Ok(())
+        })?;
     load.on::<PlayerJoin>()
         .priority(Priority::HIGHEST)
         .handle(|this, _, e| {
@@ -29,6 +37,8 @@ pub fn register(load: &mut Load<SoulBans, Concurrent>) -> Result<()> {
                 return Player::new(player).kick(screen);
             }
             login::note_name(&this.core, player, e.name());
+            // Its rights are loaded by now: the permission plugin handles the join earlier.
+            protection::note(&this.core, player);
             let core = Arc::clone(&this.core);
             soulshale_plugin::scheduler::run_on(
                 soulshale_plugin::Owner::of_entity(player),

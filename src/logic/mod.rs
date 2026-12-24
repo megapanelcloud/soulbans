@@ -2,9 +2,12 @@
 
 pub mod book;
 pub mod duration;
+pub mod forget;
 pub mod journal;
 pub mod mirror;
+pub mod pardons;
 pub mod placeholders;
+pub mod protection;
 pub mod restore;
 pub mod rules;
 pub mod template;
