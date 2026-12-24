@@ -41,11 +41,6 @@ No IP bans and no stored IP addresses.
 |---|---|
 | ![The player list and the actions for one player](docs/images/menu.png) | ![The screen a banned player sees](docs/images/ban-screen.png) |
 
-<sub>Screenshots of the plugin on a test server, taken with
-[minecraft-web-client](https://github.com/zardoy/minecraft-web-client) 3.3.0, not with Mojang's
-client. It cannot show item tooltips, which name the menu's buttons, and it needed a workaround
-to show the line breaks of chat lines and the ban screen.</sub>
-
 ## Install
 
 1. Download `soulbans-<version>.soul` from the releases and put it into the server's `plugins/`
