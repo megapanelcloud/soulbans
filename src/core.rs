@@ -9,8 +9,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use soulshale_plugin::{error, scheduler, warn};
 
 use crate::config::{self, Settings};
-use crate::logic::book::{Book, Entry};
+use crate::logic::book::{Book, Entry, Punishment};
 use crate::logic::journal as lines;
+use crate::logic::restore::restore;
 use crate::menus::Session;
 use crate::storage::files;
 use crate::storage::journal::Journal;
@@ -22,6 +23,12 @@ pub struct Core {
     texts: RwLock<Arc<Texts>>,
     book: Mutex<Book>,
     journal: Journal,
+    /// What a lockdown records, until the records are sound again.
+    held: Journal,
+    /// When this start was.
+    pub started: u64,
+    /// The plugin is stopping: long work ends.
+    pub stopping: AtomicBool,
     /// Records are unreadable: only administrators join until someone decides.
     lockdown: AtomicBool,
     /// A look at the server's ban list is under way.
@@ -51,6 +58,8 @@ pub fn now() -> u64 {
 pub struct Change<'a> {
     pub book: MutexGuard<'a, Book>,
     journal: &'a Journal,
+    /// In a lockdown: where each punishment is also kept as it is after the change.
+    held: Option<&'a Journal>,
 }
 
 impl Change<'_> {
@@ -59,8 +68,20 @@ impl Change<'_> {
         let fits = self.book.apply(entry);
         if fits {
             self.journal.queue(&lines::line(entry));
+            self.hold(entry);
         }
         fits
+    }
+
+    fn hold(&self, entry: &Entry) {
+        let id = match entry {
+            Entry::Punish(p) => p.id,
+            Entry::Lift { id, .. } | Entry::Told { id } => *id,
+            Entry::Name { .. } => return,
+        };
+        if let (Some(held), Some(p)) = (self.held, self.book.get(id)) {
+            held.queue(&lines::line(&Entry::Punish(p.clone())));
+        }
     }
 }
 
@@ -79,6 +100,9 @@ impl Core {
         }
         let core = Core {
             journal: Journal::new(&dir),
+            held: Journal::of_lockdown(&dir),
+            started: now(),
+            stopping: AtomicBool::new(false),
             dir,
             settings: RwLock::new(Arc::new(settings)),
             texts: RwLock::new(Arc::new(texts)),
@@ -93,6 +117,12 @@ impl Core {
     }
 
     fn load_records(&self) {
+        let mut book = self.read_records();
+        self.take_held(&mut book);
+        *lock(&self.book) = book;
+    }
+
+    fn read_records(&self) -> Book {
         let path = self.journal.path().display().to_string();
         let bytes = match self.journal.read() {
             Ok(bytes) => bytes,
@@ -101,14 +131,16 @@ impl Core {
                 self.lockdown.store(true, Ordering::Release);
                 // The ids in the file are unknown: minutes since 1970 are far past them, and
                 // past what an earlier start like this one gave.
-                lock(&self.book).reserve(now() / 60_000);
-                return;
+                let mut book = Book::default();
+                book.reserve(now() / 60_000);
+                return book;
             }
         };
         let mut loaded = lines::read(&bytes);
         if !loaded.bad.is_empty() || loaded.torn {
             match self.journal.back_up() {
-                Ok(copy) => warn!("a copy of the records is {}", copy.display()),
+                Ok(Some(copy)) => warn!("a copy of the records is {}", copy.display()),
+                Ok(None) => {}
                 Err(e) => error!("{path} could not be copied: {e}"),
             }
         }
@@ -133,7 +165,38 @@ impl Core {
                 error!("{path} cannot be rewritten: {e}");
             }
         }
-        *lock(&self.book) = loaded.book;
+        loaded.book
+    }
+
+    /// Puts back what an earlier lockdown recorded and the records lack, after a backup was put
+    /// in their place for example.
+    fn take_held(&self, book: &mut Book) {
+        let path = self.held.path().display().to_string();
+        let bytes = match self.held.read() {
+            Ok(bytes) if bytes.is_empty() => return,
+            Ok(bytes) => bytes,
+            Err(e) => {
+                error!("{path} cannot be read: {e}");
+                return;
+            }
+        };
+        let (held, bad) = lines::snapshots(&bytes);
+        let missing = restore(book, &held);
+        // While the records are damaged they are kept apart.
+        if self.in_lockdown() {
+            return;
+        }
+        for entry in &missing {
+            self.journal.queue(&lines::line(entry));
+        }
+        if !self.flush() {
+            return;
+        }
+        if bad > 0 {
+            warn!("{path} stays: {bad} of its lines cannot be read");
+        } else if let Err(e) = self.held.remove() {
+            warn!("{path} cannot be removed: {e}");
+        }
     }
 
     /// Accepts that unreadable records are gone. `false` when there was nothing to accept.
@@ -144,15 +207,25 @@ impl Core {
         // Nothing can be recorded while the book is held.
         let mut book = lock(&self.book);
         self.journal.flush()?;
-        let loaded = lines::read(&self.journal.read()?);
+        let mut loaded = lines::read(&self.journal.read()?);
         let copy = self.journal.back_up()?;
         self.journal.rewrite(&loaded.kept)?;
-        // Everything readable, what was recorded since the start among it.
+        // What was read or given since the start and is not in the file, after a backup was put
+        // there, is added again.
+        let known: Vec<Punishment> = book.punishments().cloned().collect();
+        for entry in restore(&mut loaded.book, &known) {
+            self.journal.queue(&lines::line(&entry));
+        }
         *book = loaded.book;
-        warn!(
-            "continuing without the unreadable records; they are in {}",
-            copy.display()
-        );
+        self.journal.flush()?;
+        self.held.remove()?;
+        match copy {
+            Some(copy) => warn!(
+                "continuing without the unreadable records; they are in {}",
+                copy.display()
+            ),
+            None => warn!("the records were deleted: continuing with what was known"),
+        }
         self.lockdown.store(false, Ordering::Release);
         Ok(true)
     }
@@ -200,6 +273,7 @@ impl Core {
         let result = f(&mut Change {
             book: lock(&self.book),
             journal: &self.journal,
+            held: self.in_lockdown().then_some(&self.held),
         });
         let core = Arc::clone(self);
         if let Err(e) = scheduler::run_async(move || {
@@ -213,14 +287,18 @@ impl Core {
 
     /// Writes what is queued; whether the disk has it now.
     pub fn flush(&self) -> bool {
-        let written = self.journal.flush();
-        if let Err(e) = &written {
-            error!(
-                "{} CANNOT BE WRITTEN ({e}): punishments since the error are lost at a restart",
-                self.journal.path().display()
-            );
-        }
-        written.is_ok()
+        let write = |journal: &Journal| {
+            let written = journal.flush();
+            if let Err(e) = &written {
+                error!(
+                    "{} CANNOT BE WRITTEN ({e}): punishments since the error are lost at a restart",
+                    journal.path().display()
+                );
+            }
+            written.is_ok()
+        };
+        let held = write(&self.held);
+        write(&self.journal) && held
     }
 
     pub fn locale(&self, player: u128) -> Option<String> {
@@ -265,7 +343,7 @@ fn read_texts(dir: &std::path::Path, language: &str) -> (Texts, Vec<String>) {
 mod tests {
     use super::*;
     use crate::logic::book::tests::punishment;
-    use crate::logic::book::{Kind, Punishment};
+    use crate::logic::book::{Actor, Kind, Lift};
 
     fn folder(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("soulbans-{name}-{}", std::process::id()));
@@ -311,6 +389,74 @@ mod tests {
         assert!(core.recover().unwrap());
         assert_eq!(banned(&core), [10, 20, 30]);
         assert_eq!(banned(&Core::open(dir.clone())), [10, 20, 30]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn lift(core: &Arc<Core>, id: u64) {
+        let by = Actor {
+            id: None,
+            name: "Console".to_owned(),
+        };
+        let lift = Lift { by, at: now() };
+        assert!(core.change(|change| change.record(&Entry::Lift { id, lift })));
+    }
+
+    /// Damaged records under which a ban is given, one mute and one lifted ban; then a backup
+    /// is put in their place that has another punishment under the id of the new ban.
+    fn restored_backup(name: &str) -> (PathBuf, Arc<Core>) {
+        let dir = folder(name);
+        let journal = dir.join("data/journal.jsonl");
+        std::fs::write(&journal, format!("{}{{broken\n", old_lines())).unwrap();
+        let core = Arc::new(Core::open(dir.clone()));
+        let new = ban(&core, 30);
+        lift(&core, 1);
+        core.change(|change| {
+            let id = change.book.next_id();
+            let mute = punishment(id, Kind::Mute, 40, None);
+            assert!(change.record(&Entry::Punish(mute)));
+        });
+        let other = punishment(new, Kind::Ban, 50, None);
+        let backup = old_lines() + &lines::line(&Entry::Punish(other));
+        std::fs::write(&journal, backup).unwrap();
+        (dir, core)
+    }
+
+    fn assert_nothing_is_lost(core: &Core) {
+        assert_eq!(banned(core), [20, 30, 50]);
+        assert!(core.book().longest(40, Kind::Mute, now()).is_some());
+    }
+
+    #[test]
+    fn recovering_with_a_restored_backup_loses_nothing() {
+        let (dir, core) = restored_backup("backup");
+        assert!(core.recover().unwrap());
+        assert_nothing_is_lost(&core);
+        assert_nothing_is_lost(&Core::open(dir.clone()));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn restarting_with_a_restored_backup_loses_nothing() {
+        let (dir, core) = restored_backup("restart");
+        drop(core);
+        let core = Core::open(dir.clone());
+        assert!(!core.in_lockdown());
+        assert_nothing_is_lost(&core);
+        assert!(!dir.join("data/lockdown.jsonl").exists());
+        assert_nothing_is_lost(&Core::open(dir.clone()));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn recovering_without_the_file_keeps_what_is_known() {
+        let dir = folder("deleted");
+        let journal = dir.join("data/journal.jsonl");
+        std::fs::write(&journal, format!("{}{{broken\n", old_lines())).unwrap();
+        let core = Arc::new(Core::open(dir.clone()));
+        std::fs::remove_file(&journal).unwrap();
+        assert!(core.recover().unwrap());
+        assert_eq!(banned(&core), [10, 20]);
+        assert_eq!(banned(&Core::open(dir.clone())), [10, 20]);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

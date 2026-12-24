@@ -2,7 +2,8 @@
 //! An entry of this plugin says so at the end of its reason. What is to be taken over from the
 //! list and what is to be written there is worked out here.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::book::{Book, Kind, Punishment};
 use super::time;
@@ -10,12 +11,14 @@ use super::vanilla::Listed;
 
 const MARK: &str = "(SoulBans #";
 
+/// Entries written to the list in one pass: the server rewrites its file for each one.
+const BATCH: usize = 200;
+
 /// The reason of a ban as the server's list gets it. The end is written for those who read the
 /// list: the server itself cannot end such an entry.
 pub fn mark(ban: &Punishment) -> String {
     let end = match ban.until {
-        // Rounded up to the minute the date is written in.
-        Some(until) => format!("ends {}", time::date(until.saturating_add(59_999))),
+        Some(until) => format!("ends {}", time::date(written(until))),
         None => "permanent".to_owned(),
     };
     let mark = format!("{MARK}{}, {end})", ban.id);
@@ -24,6 +27,16 @@ pub fn mark(ban: &Punishment) -> String {
     } else {
         format!("{} {mark}", ban.reason)
     }
+}
+
+/// An end as the mark has it: rounded up to the minute the date is written in.
+fn written(until: u64) -> u64 {
+    until.saturating_add(59_999) / 60_000 * 60_000
+}
+
+/// The end an entry of the list stands for; none: it has none.
+fn end_of(listed: &Listed) -> Option<u64> {
+    read_mark(&listed.reason).map_or(listed.until, |mark| mark.until)
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -72,7 +85,15 @@ pub fn imports(book: &Book, listed: &[Listed], now: u64) -> Vec<Import> {
         let mark = read_mark(&entry.reason);
         let lost = mark.is_some();
         if let Some(mark) = mark {
-            if known(book, entry, &mark) {
+            // A ban put back after a restored backup may have a new id.
+            let covered = |p: &Punishment| {
+                p.until.map_or(u64::MAX, written) >= mark.until.unwrap_or(u64::MAX)
+            };
+            if known(book, entry, &mark)
+                || book
+                    .longest(entry.uuid, Kind::Ban, now)
+                    .is_some_and(covered)
+            {
                 return None;
             }
             ban.reason = mark.reason.to_owned();
@@ -82,6 +103,69 @@ pub fn imports(book: &Book, listed: &[Listed], now: u64) -> Vec<Import> {
         in_force.then_some(Import { ban, lost })
     };
     listed.iter().filter_map(import).collect()
+}
+
+/// [`imports`] for one player.
+pub fn imports_of(book: &Book, listed: &[Listed], player: u128, now: u64) -> Vec<Import> {
+    let mut taken = imports(book, listed, now);
+    taken.retain(|import| import.ban.uuid == player);
+    taken
+}
+
+/// What may be written while the records are damaged: bans given since `since`, and none over
+/// an entry that lasts longer, since that may be all that is left of its records.
+pub fn given_since<'a>(
+    book: &'a Book,
+    listed: &[Listed],
+    since: u64,
+    now: u64,
+) -> Vec<&'a Punishment> {
+    let ends: HashMap<u128, u64> = listed
+        .iter()
+        .map(|l| (l.uuid, end_of(l).unwrap_or(u64::MAX)))
+        .collect();
+    let shortens = |ban: &Punishment| {
+        let end = ban.until.map_or(u64::MAX, written);
+        ends.get(&ban.target).is_some_and(|&there| there > end)
+    };
+    let mut add = difference(book, listed, now).add;
+    add.retain(|ban| ban.at >= since && !shortens(ban));
+    add
+}
+
+/// The bans in force the list has no entry for at all.
+pub fn unlisted<'a>(book: &'a Book, listed: &[Listed], now: u64) -> Vec<&'a Punishment> {
+    let there: HashSet<u128> = listed.iter().map(|l| l.uuid).collect();
+    let mut bans = book.bans(now);
+    bans.retain(|ban| !there.contains(&ban.target));
+    bans
+}
+
+/// What a stop still copies of `add`: bans given since `since`. One that only stands for an
+/// entry of another, taken over just now, already keeps its player out and waits.
+pub fn last_moment<'a>(
+    add: Vec<&'a Punishment>,
+    listed: &[Listed],
+    since: u64,
+) -> Vec<&'a Punishment> {
+    let others: HashSet<u128> = listed
+        .iter()
+        .filter(|l| read_mark(&l.reason).is_none())
+        .map(|l| l.uuid)
+        .collect();
+    let mut last = add;
+    last.retain(|ban| ban.at >= since && !others.contains(&ban.target));
+    last
+}
+
+/// Writes a pass's entries one by one: not more than a batch, and none once told to stop.
+pub fn pass<T>(items: impl IntoIterator<Item = T>, stop: &AtomicBool, mut write: impl FnMut(T)) {
+    for item in items.into_iter().take(BATCH) {
+        if stop.load(Ordering::Acquire) {
+            return;
+        }
+        write(item);
+    }
 }
 
 /// How the list differs from the bans in force.
@@ -217,6 +301,74 @@ mod tests {
         assert_eq!(taken.len(), 1);
         assert!(!taken[0].lost);
         assert_eq!(difference(&empty, &list, NOW).remove, [6]);
+    }
+
+    #[test]
+    fn a_pass_ends_after_its_batch_or_when_told_to_stop() {
+        let stop = AtomicBool::new(false);
+        let mut written = 0;
+        pass(0..BATCH + 100, &stop, |_| written += 1);
+        assert_eq!(written, BATCH);
+        written = 0;
+        pass(0..BATCH, &stop, |_| {
+            written += 1;
+            stop.store(written == 3, Ordering::Release);
+        });
+        assert_eq!(written, 3);
+    }
+
+    #[test]
+    fn a_stop_leaves_bans_just_taken_over_to_the_next_start() {
+        let mut taken = punishment(1, Kind::Ban, 5, None);
+        taken.at = NOW;
+        let mut new = punishment(2, Kind::Ban, 6, None);
+        new.at = NOW;
+        let both = book(&[taken, new]);
+        let list = [listed(5, "from the console")];
+        let add = difference(&both, &list, NOW).add;
+        let last: Vec<u64> = last_moment(add, &list, NOW).iter().map(|p| p.id).collect();
+        assert_eq!(last, [2]);
+    }
+
+    #[test]
+    fn a_fresh_entry_of_another_is_taken_over_for_one_player() {
+        // `/unban` right after `/minecraft:ban`, before the list was looked at.
+        let empty = Book::default();
+        let list = [listed(5, "console"), listed(6, "console")];
+        let taken = imports_of(&empty, &list, 6, NOW);
+        assert_eq!(taken.len(), 1);
+        assert_eq!(taken[0].ban.uuid, 6);
+    }
+
+    #[test]
+    fn a_ban_with_a_new_id_is_not_taken_over_again() {
+        let old = punishment(9, Kind::Ban, 5, Some(NOW + 1));
+        let mut renumbered = old.clone();
+        renumbered.id = 20;
+        let one = book(&[renumbered]);
+        let list = [listed(5, &mark(&old))];
+        assert!(imports(&one, &list, NOW).is_empty());
+        assert_eq!(added(&difference(&one, &list, NOW)), [20]);
+    }
+
+    #[test]
+    fn only_new_bans_are_written_while_the_records_are_damaged() {
+        let mut old = punishment(1, Kind::Ban, 5, None);
+        old.at = 10;
+        let mut new = punishment(2, Kind::Ban, 6, None);
+        new.at = NOW;
+        let mut short = punishment(3, Kind::Ban, 7, Some(NOW + 1));
+        short.at = NOW;
+        let both = book(&[old, new, short]);
+        // Player 7 has a permanent entry that the records may have lost.
+        let list = [listed(7, "from before")];
+        let add: Vec<u64> = given_since(&both, &list, NOW, NOW)
+            .iter()
+            .map(|p| p.id)
+            .collect();
+        assert_eq!(add, [2]);
+        let without: Vec<u64> = unlisted(&both, &list, NOW).iter().map(|p| p.id).collect();
+        assert_eq!(without, [2, 1]);
     }
 
     #[test]

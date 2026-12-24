@@ -15,6 +15,7 @@ mod texts;
 mod vanilla;
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use soulshale_plugin::{
     Concurrent, ConcurrentPlugin, Ctx, Load, Owner, Result, data_dir, error, info, scheduler,
@@ -68,9 +69,10 @@ impl ConcurrentPlugin for SoulBans {
     }
 
     fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
+        // A pass under way ends: the server waits for it before it exits.
+        self.core.stopping.store(true, Ordering::Release);
         menus::close_all(&self.core, ctx);
-        // A ban of the last moment is still to be copied.
-        vanilla::sync(&self.core, false);
+        vanilla::finish(&self.core);
         self.core.flush();
         Ok(())
     }

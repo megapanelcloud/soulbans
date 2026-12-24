@@ -2,6 +2,23 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.1.2
+
+Fixes:
+
+- Bans given while the records are damaged are on the server's ban list at once, and nothing given
+  or lifted then is lost when a backup takes the file's place, with `/soulbans recover` or a
+  restart.
+- Players read the language of their client from the moment they join, not only after changing it.
+- A long ban list no longer holds up a server stop: one check writes at most 200 entries and ends
+  when the plugin stops.
+- `/unban` right after `/minecraft:ban` lifts that ban.
+- `/soulbans recover` works when the damaged file was deleted, and names in the log the bans in
+  force that the server's list did not have.
+- A ban that is put on the server's list again is named in the log.
+- German wording of the messages about lifted punishments. Delete
+  `plugins/soulbans/lang/de_de.json` to get the new texts on an existing server.
+
 ## 0.1.1
 
 Behaviour changes:

@@ -30,6 +30,9 @@ pub fn lift(
     // settings say, not as long as somebody chose.
     let limit =
         (kind != Kind::Warning && !may(who, "unlimited")).then(|| core.settings().moderator_max);
+    if kind == Kind::Ban {
+        crate::vanilla::take_over(core, target.uuid);
+    }
     let at = now();
     let lifted = core.change(|change| {
         let mut active = change.book.all_active(uuid, kind, at);

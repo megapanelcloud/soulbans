@@ -1,5 +1,6 @@
 //! `data/journal.jsonl`: appended and flushed to disk. A damaged file is copied before
-//! anything is written to it.
+//! anything is written to it. While it is damaged, what is recorded is also kept in
+//! `data/lockdown.jsonl`, so that putting a backup in its place loses none of it.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -18,8 +19,17 @@ pub struct Journal {
 
 impl Journal {
     pub fn new(data_dir: &Path) -> Journal {
+        Journal::named(data_dir, "journal.jsonl")
+    }
+
+    /// The second copy of what is recorded during a lockdown.
+    pub fn of_lockdown(data_dir: &Path) -> Journal {
+        Journal::named(data_dir, "lockdown.jsonl")
+    }
+
+    fn named(data_dir: &Path, name: &str) -> Journal {
         Journal {
-            path: data_dir.join("data").join("journal.jsonl"),
+            path: data_dir.join("data").join(name),
             pending: Mutex::default(),
             disk: Mutex::default(),
         }
@@ -89,17 +99,29 @@ impl Journal {
         }
     }
 
-    /// Copies the file next to itself; the copy's path.
-    pub fn back_up(&self) -> io::Result<PathBuf> {
+    /// Deletes the file; fine when there is none.
+    pub fn remove(&self) -> io::Result<()> {
+        let _disk = self.disk.lock().unwrap_or_else(PoisonError::into_inner);
+        match fs::remove_file(&self.path) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+
+    /// Copies the file next to itself; the copy's path, none when there is no file.
+    pub fn back_up(&self) -> io::Result<Option<PathBuf>> {
         let millis = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_millis());
         let copy = self
             .path
             .with_file_name(format!("journal.damaged-{millis}.jsonl"));
-        fs::copy(&self.path, &copy)?;
+        match fs::copy(&self.path, &copy) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+            copied => copied?,
+        };
         File::open(&copy)?.sync_all()?;
-        Ok(copy)
+        Ok(Some(copy))
     }
 
     /// Replaces the whole file in one step.
@@ -125,7 +147,7 @@ mod tests {
         journal.queue("c\n");
         journal.flush().unwrap();
         assert_eq!(journal.read().unwrap(), b"a\nb\nc\n");
-        let copy = journal.back_up().unwrap();
+        let copy = journal.back_up().unwrap().unwrap();
         journal.rewrite("a\n").unwrap();
         assert_eq!(journal.read().unwrap(), b"a\n");
         assert_eq!(fs::read(copy).unwrap(), b"a\nb\nc\n");

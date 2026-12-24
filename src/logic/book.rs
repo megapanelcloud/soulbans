@@ -149,8 +149,12 @@ impl Book {
                 self.last_id = self.last_id.max(p.id);
                 self.owners.insert(p.id, p.target);
                 let record = self.players.entry(p.target).or_default();
-                record.name.clone_from(&p.name);
-                record.items.push(p.clone());
+                // By time: one that is put back later may be older than what is there.
+                let place = record.items.partition_point(|q| q.at <= p.at);
+                if place == record.items.len() {
+                    record.name.clone_from(&p.name);
+                }
+                record.items.insert(place, p.clone());
             }
             Entry::Lift { id, lift } => {
                 let Some(p) = self.get_mut(*id) else {
@@ -178,6 +182,10 @@ impl Book {
         let owner = self.owners.get(&id)?;
         let record = self.players.get_mut(owner)?;
         record.items.iter_mut().find(|p| p.id == id)
+    }
+
+    pub fn punishments(&self) -> impl Iterator<Item = &Punishment> {
+        self.players.values().flat_map(|record| &record.items)
     }
 
     /// Everybody ever punished.

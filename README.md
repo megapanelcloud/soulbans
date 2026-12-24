@@ -48,8 +48,8 @@ to show the line breaks of the ban screen.</sub>
 2. Restart the server.
 3. Give your moderators their rights (operators have all of them).
 
-**Updating:** replace the old `.soul` file and restart. Bans given with 0.1.0 are put on the
-server's ban list on that first start. Your `config.toml` and `lang/` files stay as they are.
+**Updating:** replace the old `.soul` file and restart. Bans given with 0.1.0 are copied to the
+server's ban list after that start, 200 every five seconds. Your `config.toml` and `lang/` files stay as they are.
 
 The server needs Linux on x86-64 and Soulshale `v0.1.0-beta.37+mc26.4.1` or newer. Tested with
 beta.37 and beta.38.
@@ -97,7 +97,9 @@ records and one set of rules:
   `/unban` or `/pardon`**: a ban removed from the server's list alone is put back.
 - `/ban-ip`, `/pardon-ip` and `/banlist ips` stay Minecraft's. `/ban-ip` with a player's name
   also kicks a protected player; grant `minecraft.command.ban-ip` with that in mind.
-- Commands run through `/execute`, functions or command blocks are not handed over.
+- Commands run through `/execute`, functions or command blocks are not handed over. A moderator
+  with `minecraft.command.execute` and `minecraft.command.kick` or `.ban` can therefore get past
+  protected players with `/execute run`: **do not give moderators these rights together**.
 
 ## The server's ban list
 
@@ -152,7 +154,6 @@ them. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 - A silenced player cannot chat, use the commands listed in `muted-commands`, write signs, edit
   books or name items on an anvil. Other ways to write text are not covered. Add the message
   commands of your other plugins to `muted-commands`.
-- Signs and books were not tried in a live game; they use the server's events for them.
 - Replies to commands run through RCON or the control socket appear in the server log, not in
   the command's answer.
 - Punishments are kept by account ID. On a server in offline mode a new name is a new account.

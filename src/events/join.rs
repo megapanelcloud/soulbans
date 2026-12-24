@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use soulshale_plugin::event::{PlayerJoin, PlayerLocaleChange};
+use soulshale_plugin::event::{PlayerClientOptions, PlayerJoin};
 use soulshale_plugin::{Concurrent, Load, Player, Priority, Result, Uuid};
 
 use super::login;
@@ -15,7 +15,8 @@ use crate::logic::book::Entry;
 const SETTLE: u64 = 40;
 
 pub fn register(load: &mut Load<SoulBans, Concurrent>) -> Result<()> {
-    load.on::<PlayerLocaleChange>().handle(|this, _, e| {
+    // Sent as the player joins and on every change.
+    load.on::<PlayerClientOptions>().handle(|this, _, e| {
         this.core.set_locale(e.player().to_u128(), e.locale());
         Ok(())
     })?;

@@ -1,6 +1,6 @@
 //! The journal as text: one entry per line, appended and never rewritten in normal use.
 
-use super::book::{Book, Entry};
+use super::book::{Book, Entry, Punishment};
 
 /// What reading a journal gave.
 #[derive(Debug, Default)]
@@ -20,6 +20,22 @@ pub fn line(entry: &Entry) -> String {
     let mut line = serde_json::to_string(entry).unwrap_or_default();
     line.push('\n');
     line
+}
+
+/// The punishments of a lockdown's records, each line one as it was after a change, and how
+/// many lines cannot be read.
+pub fn snapshots(bytes: &[u8]) -> (Vec<Punishment>, usize) {
+    let mut found = Vec::new();
+    let mut bad = 0;
+    for part in bytes.split_inclusive(|&b| b == b'\n') {
+        match serde_json::from_slice::<Entry>(part.trim_ascii()) {
+            Ok(Entry::Punish(punishment)) => found.push(punishment),
+            // A cut off last line is the normal end of a crash.
+            _ if part.ends_with(b"\n") && !part.trim_ascii().is_empty() => bad += 1,
+            _ => {}
+        }
+    }
+    (found, bad)
 }
 
 pub fn read(bytes: &[u8]) -> Loaded {

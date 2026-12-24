@@ -2,8 +2,9 @@
 //! not loaded. What others put there (`/minecraft:ban` on the console, an edited file, another
 //! plugin) is taken over into the records and then replaced by the copy.
 
+use std::collections::HashSet;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use soulshale_plugin::abi::server::{AccessEntry, access_list};
 use soulshale_plugin::{OfflinePlayer, Owner, Result, Uuid, error, info, raw, scheduler, warn};
@@ -20,6 +21,9 @@ const SETTLE: u64 = 20;
 /// How long an online player is left to that screen, in milliseconds.
 const KICK_TIME: u64 = 5000;
 
+/// The age in milliseconds up to which a ban counts as just given.
+const LAST_MOMENT: u64 = 60_000;
+
 fn listed() -> Result<Vec<Listed>> {
     let entries = raw::strings(|out| raw::server::ban_entries(access_list::BAN, out))?;
     let read_entry = |json: &String| {
@@ -33,15 +37,40 @@ fn listed() -> Result<Vec<Listed>> {
 }
 
 /// Brings records and list in step. `skip_fresh`: leave a player alone who is being kicked.
-/// Nothing is taken over or written while the records are damaged.
 pub fn sync(core: &Arc<Core>, skip_fresh: bool) {
-    if core.in_lockdown() || core.syncing.swap(true, Ordering::AcqRel) {
+    if core.syncing.swap(true, Ordering::AcqRel) {
         return;
     }
     if let Err(e) = bring_in_step(core, skip_fresh) {
         error!("the server's ban list cannot be read: {e}");
     }
     core.syncing.store(false, Ordering::Release);
+}
+
+/// Copies the bans of the last moment as the plugin stops, also while a longer pass is still
+/// under way. Everything else waits for the next start.
+pub fn finish(core: &Arc<Core>) {
+    let listed = match listed() {
+        Ok(listed) => listed,
+        Err(e) => {
+            error!("the server's ban list cannot be read: {e}");
+            return;
+        }
+    };
+    let since = now().saturating_sub(LAST_MOMENT);
+    let add: Vec<Punishment> = {
+        let book = core.book();
+        let lockdown = core.in_lockdown();
+        let bans = if lockdown {
+            mirror::given_since(&book, &listed, since.max(core.started), now())
+        } else {
+            mirror::difference(&book, &listed, now()).add
+        };
+        let last = mirror::last_moment(bans, &listed, since);
+        last.into_iter().cloned().collect()
+    };
+    // The flag that ends a running pass does not end this one.
+    mirror::pass(add, &AtomicBool::new(false), |ban| put(&ban));
 }
 
 /// Syncs once a fresh ban has had its time.
@@ -57,6 +86,16 @@ pub fn sync_soon(core: &Arc<Core>) {
 
 fn bring_in_step(core: &Arc<Core>, skip_fresh: bool) -> Result<()> {
     let listed = listed()?;
+    // While the records are damaged nothing is taken over or removed.
+    if core.in_lockdown() {
+        let add: Vec<Punishment> = {
+            let book = core.book();
+            let add = mirror::given_since(&book, &listed, core.started, now());
+            add.into_iter().cloned().collect()
+        };
+        write(core, add, &listed, skip_fresh);
+        return Ok(());
+    }
     let taken = mirror::imports(&core.book(), &listed, now());
     if !taken.is_empty() {
         import(core, &taken);
@@ -71,22 +110,43 @@ fn bring_in_step(core: &Arc<Core>, skip_fresh: bool) -> Result<()> {
         let add: Vec<Punishment> = difference.add.into_iter().cloned().collect();
         (add, difference.remove)
     };
-    for uuid in remove {
-        pardon(uuid);
-    }
+    mirror::pass(remove, &core.stopping, pardon);
+    write(core, add, &listed, skip_fresh);
+    Ok(())
+}
+
+/// One pass of copies; what does not fit waits for the next one.
+fn write(core: &Core, add: Vec<Punishment>, listed: &[Listed], skip_fresh: bool) {
+    let entries: HashSet<u128> = listed.iter().map(|l| l.uuid).collect();
     let online = |uuid| skip_fresh && crate::actions::is_online(Uuid::from_u128(uuid));
-    for ban in add {
-        if now().saturating_sub(ban.at) < KICK_TIME && online(ban.target) {
-            continue;
+    let due = add
+        .into_iter()
+        .filter(|ban| now().saturating_sub(ban.at) >= KICK_TIME || !online(ban.target));
+    mirror::pass(due, &core.stopping, |ban| {
+        // Lifted since the pass began.
+        if !core.book().get(ban.id).is_some_and(|p| p.is_active(now())) {
+            return;
         }
-        if let Err(e) = copy(&ban) {
-            warn!(
-                "the ban of {} cannot be put on the server's list: {e}",
+        // A ban of this run that is just being copied for the first time is no news.
+        let old = ban.at < core.started || now().saturating_sub(ban.at) >= LAST_MOMENT;
+        if old && !entries.contains(&ban.target) {
+            info!(
+                "the ban of {0} was not on the server's ban list and is put there; to end it \
+                 use /unban {0}",
                 ban.name
             );
         }
+        put(&ban);
+    });
+}
+
+fn put(ban: &Punishment) {
+    if let Err(e) = copy(ban) {
+        warn!(
+            "the ban of {} cannot be put on the server's list: {e}",
+            ban.name
+        );
     }
-    Ok(())
 }
 
 /// Puts a ban on the server's list, over an older entry of the player.
@@ -136,6 +196,53 @@ pub fn release(core: &Arc<Core>, player: Uuid) {
     if over {
         pardon(target);
     }
+}
+
+/// Takes over what the list holds for one player, so that a lift right after
+/// `/minecraft:ban` finds it.
+pub fn take_over(core: &Arc<Core>, player: Uuid) {
+    if core.in_lockdown() || !OfflinePlayer::of(player).is_banned().unwrap_or(false) {
+        return;
+    }
+    let listed = match listed() {
+        Ok(listed) => listed,
+        Err(e) => {
+            warn!("the server's ban list cannot be read: {e}");
+            return;
+        }
+    };
+    let taken = mirror::imports_of(&core.book(), &listed, player.to_u128(), now());
+    if !taken.is_empty() {
+        import(core, &taken);
+    }
+}
+
+/// [`Core::recover`], with a warning for each ban in force the server's list did not have:
+/// what was lost may be that it had been lifted.
+pub fn recover(core: &Arc<Core>) -> std::io::Result<bool> {
+    // Read first: the next pass puts them there.
+    let listed = listed();
+    if !core.recover()? {
+        return Ok(false);
+    }
+    match listed {
+        Ok(listed) => {
+            let bans: Vec<(u64, String)> = {
+                let book = core.book();
+                let bans = mirror::unlisted(&book, &listed, now());
+                bans.iter().map(|p| (p.id, p.name.clone())).collect()
+            };
+            for (id, name) in bans {
+                warn!(
+                    "the ban of {name} (#{id}) is in force but was not on the server's ban \
+                     list, please check it: if it had been lifted, use /unban {name}"
+                );
+            }
+        }
+        Err(e) => warn!("the server's ban list cannot be read, check /banlist: {e}"),
+    }
+    sync_soon(core);
+    Ok(true)
 }
 
 /// Records the listed bans in one step; one in force that lasts as long stays as it is.

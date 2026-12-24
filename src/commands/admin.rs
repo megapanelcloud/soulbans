@@ -7,6 +7,7 @@ use soulshale_plugin::{Concurrent, Ctx, Invocation, Load, Result, scheduler};
 use super::{Node, lift, punish, records, sender, trusted};
 use crate::SoulBans;
 use crate::logic::book::Kind;
+use crate::vanilla;
 
 fn reload(this: &SoulBans, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i32> {
     if !trusted(inv) {
@@ -30,7 +31,7 @@ fn recover(this: &SoulBans, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i32> {
     }
     let who = sender(inv);
     let core = Arc::clone(&this.core);
-    scheduler::run_async(move || match core.recover() {
+    scheduler::run_async(move || match vanilla::recover(&core) {
         Ok(true) => core.say(who, "admin.recovered", &[]),
         Ok(false) => core.say(who, "admin.nothing-to-recover", &[]),
         Err(e) => {
