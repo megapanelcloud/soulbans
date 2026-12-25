@@ -1,7 +1,5 @@
 //! What the web page may ask: who gets in, what may be chosen and how lists are cut.
 
-use std::time::{Duration, Instant};
-
 use super::book::Kind;
 use super::duration::Length;
 
@@ -95,11 +93,6 @@ pub fn page<T>(all: &[T], page: usize) -> (&[T], usize, usize) {
     (all.get(start..end).unwrap_or_default(), page, pages)
 }
 
-/// Whether something that goes out to the network may run again.
-pub fn ready(last: Option<Instant>, now: Instant, gap: Duration) -> bool {
-    last.is_none_or(|last| now.saturating_duration_since(last) >= gap)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,13 +149,5 @@ mod tests {
         assert_eq!((entries, shown, pages), (&all[PAGE..], 2, 2));
         let (entries, shown, pages) = page::<usize>(&[], 0);
         assert!(entries.is_empty() && shown == 1 && pages == 1);
-    }
-
-    #[test]
-    fn the_network_is_not_asked_in_a_row() {
-        let (at, gap) = (Instant::now(), Duration::from_secs(2));
-        assert!(ready(None, at, gap));
-        assert!(!ready(Some(at), at + Duration::from_secs(1), gap));
-        assert!(ready(Some(at), at + gap, gap));
     }
 }

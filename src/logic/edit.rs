@@ -1,7 +1,4 @@
-//! Changing single settings in the text of `config.toml`. Comments and whatever else the file
-//! holds stay as they are.
-
-use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
+//! The settings the web form changes: how they are written and what is allowed.
 
 use super::duration::{self, Length};
 use super::rules::Escalation;
@@ -73,7 +70,9 @@ pub fn step_line(step: &StepText) -> String {
 /// Reads a step line; a timeout may not last longer than `timeout_max` seconds.
 pub fn read_step(line: &str, timeout_max: u64) -> Option<StepText> {
     let mut words = line.split_whitespace();
-    let warnings = words.next()?.parse().ok().filter(|&n| n > 0)?;
+    // A number the file can hold.
+    let fits = |&n: &usize| n > 0 && i64::try_from(n).is_ok();
+    let warnings = words.next()?.parse().ok().filter(fits)?;
     let word = words.next()?.to_lowercase();
     let action = ACTIONS.iter().find(|(_, w)| *w == word)?.0;
     let duration = words.next().unwrap_or_default().to_lowercase();
@@ -127,171 +126,9 @@ pub fn check_reasons(lines: &[String]) -> Result<(), Wrong> {
     lines.iter().all(fine).then_some(()).ok_or(Wrong::Reason)
 }
 
-/// The file with a value of `key` (`menu.bans` is `bans` of `[menu]`) set.
-pub fn set(text: &str, key: &str, setting: &Setting) -> Result<String, String> {
-    let mut doc = read(text)?;
-    let new = match setting {
-        Setting::Toggle(on) => value(*on),
-        Setting::Text(text) => value(text),
-        Setting::List(lines) => value(toml_edit::Array::from_iter(lines.iter())),
-    };
-    match key.split_once('.') {
-        Some((table, key)) => {
-            let table = doc
-                .entry(table)
-                .or_insert_with(|| Item::Table(Table::new()))
-                .as_table_like_mut()
-                .ok_or_else(|| format!("{table} is not a table"))?;
-            put(table.entry(key).or_insert(Item::None), new);
-        }
-        None => put(doc.entry(key).or_insert(Item::None), new),
-    }
-    Ok(doc.to_string())
-}
-
-/// Puts a value in place of another one and keeps the comments around it.
-fn put(at: &mut Item, mut new: Item) {
-    if let (Some(old), Some(new)) = (at.as_value(), new.as_value_mut()) {
-        *new.decor_mut() = old.decor().clone();
-    }
-    *at = new;
-}
-
-fn read(text: &str) -> Result<DocumentMut, String> {
-    text.parse()
-        .map_err(|e: toml_edit::TomlError| e.to_string())
-}
-
-/// The file with these warning steps. The comments above the blocks stay.
-pub fn set_steps(text: &str, steps: &[StepText]) -> Result<String, String> {
-    let mut doc = read(text)?;
-    let old: Vec<Table> = match doc.get("escalation") {
-        Some(Item::ArrayOfTables(tables)) => tables.iter().cloned().collect(),
-        _ => Vec::new(),
-    };
-    let comment = old
-        .first()
-        .and_then(|t| t.decor().prefix())
-        .and_then(|p| p.as_str())
-        .map(str::to_owned);
-    let mut tables = ArrayOfTables::new();
-    for (index, step) in steps.iter().enumerate() {
-        let mut table = Table::new();
-        let warnings = i64::try_from(step.warnings).map_err(|e| e.to_string())?;
-        table.insert("warnings", value(warnings));
-        table.insert("action", value(action_word(step.action)));
-        if step.action != Escalation::Kick {
-            table.insert("duration", value(&step.duration));
-        }
-        match old.get(index) {
-            Some(before) => {
-                *table.decor_mut() = before.decor().clone();
-                table.set_position(before.position());
-            }
-            // Behind the last of the old blocks.
-            None => {
-                table.decor_mut().set_prefix("\n");
-                table.set_position(old.last().and_then(Table::position));
-            }
-        }
-        tables.push(table);
-    }
-    doc.remove("escalation");
-    if tables.is_empty() {
-        keep_comment(&mut doc, comment);
-    } else {
-        doc.insert("escalation", Item::ArrayOfTables(tables));
-    }
-    Ok(doc.to_string())
-}
-
-/// Moves the comment above the removed steps to what follows them.
-fn keep_comment(doc: &mut DocumentMut, comment: Option<String>) {
-    let Some(comment) = comment else {
-        return;
-    };
-    match doc.get_mut("menu").and_then(Item::as_table_mut) {
-        Some(menu) => {
-            let after = menu.decor().prefix().and_then(|p| p.as_str()).unwrap_or("");
-            let joined = format!("{comment}{after}");
-            menu.decor_mut().set_prefix(joined);
-        }
-        None => {
-            let after = doc.trailing().as_str().unwrap_or("").to_owned();
-            doc.set_trailing(format!("{after}{comment}"));
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config;
-
-    fn comments(text: &str) -> Vec<&str> {
-        text.lines()
-            .filter(|l| l.trim_start().starts_with('#'))
-            .collect()
-    }
-
-    fn step(warnings: usize, action: Escalation, duration: &str) -> StepText {
-        StepText {
-            warnings,
-            action,
-            duration: duration.to_owned(),
-        }
-    }
-
-    #[test]
-    fn a_change_keeps_every_comment_and_the_rest() {
-        let shipped = config::DEFAULT;
-        let text = set(shipped, "timeout-max", &Setting::Text("2d".into())).unwrap();
-        let text = set(&text, "sounds", &Setting::Toggle(false)).unwrap();
-        let reasons = Setting::List(vec!["Spam".into(), "Say \"no\"".into()]);
-        let text = set(&text, "menu.reasons", &reasons).unwrap();
-        assert_eq!(comments(&text), comments(shipped));
-        let (settings, problems) = config::read(&text).unwrap();
-        assert!(problems.is_empty(), "{problems:?}");
-        assert_eq!(settings.timeout_max, 172_800);
-        assert!(!settings.sounds && settings.titles);
-        assert_eq!(settings.reasons, ["Spam", "Say \"no\""]);
-        assert_eq!(settings.escalation.len(), 2);
-    }
-
-    #[test]
-    fn a_setting_that_is_missing_is_added() {
-        let text = set("# mine\n", "menu.bans", &Setting::List(vec!["1d".into()])).unwrap();
-        let text = set(&text, "titles", &Setting::Toggle(false)).unwrap();
-        let (settings, problems) = config::read(&text).unwrap();
-        assert!(problems.is_empty(), "{text} {problems:?}");
-        assert_eq!(settings.bans, [Length::For(86_400)]);
-        assert!(!settings.titles && text.contains("# mine"), "{text}");
-    }
-
-    #[test]
-    fn warning_steps_can_be_changed_added_and_removed() {
-        let shipped = config::DEFAULT;
-        let steps = [
-            step(2, Escalation::Kick, ""),
-            step(4, Escalation::Mute, "perm"),
-            step(6, Escalation::Ban, "7d"),
-        ];
-        let text = set_steps(shipped, &steps).unwrap();
-        assert_eq!(comments(&text), comments(shipped), "{text}");
-        let (settings, problems) = config::read(&text).unwrap();
-        assert!(problems.is_empty(), "{text} {problems:?}");
-        assert_eq!(settings.escalation.len(), 3);
-        assert_eq!(settings.escalation[2].warnings, 6);
-        assert_eq!(settings.reasons.len(), 6, "{text}");
-
-        let none = set_steps(&text, &[]).unwrap();
-        assert_eq!(comments(&none), comments(shipped), "{none}");
-        assert!(config::read(&none).unwrap().0.escalation.is_empty());
-        let again = set_steps(&none, &steps[..1]).unwrap();
-        let (settings, problems) = config::read(&again).unwrap();
-        assert!(problems.is_empty(), "{again} {problems:?}");
-        assert_eq!((settings.escalation.len(), settings.bans.len()), (1, 4));
-    }
 
     #[test]
     fn a_step_line_is_read_back() {
@@ -309,6 +146,7 @@ mod tests {
             "5 ban",
             "5 op 1d",
             "5 ban 1d x",
+            "18446744073709551615 kick",
         ] {
             assert_eq!(read(bad), None, "{bad}");
         }

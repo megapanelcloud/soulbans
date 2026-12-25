@@ -6,12 +6,12 @@ mod act;
 mod check;
 mod form;
 mod lists;
+mod lookup;
 mod person;
 mod settings;
 
 use std::collections::HashMap;
-use std::sync::Mutex;
-use std::time::Instant;
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use soul2web_api::prelude::*;
@@ -19,6 +19,7 @@ use soulshale_plugin::{Concurrent, Ctx, Load, OfflinePlayer, Result, Uuid};
 
 use crate::SoulBans;
 use crate::actions;
+use crate::logic::lookups::Lookups;
 use crate::logic::web::{Denied, gate};
 
 /// The right of `/punish`: who has it may open the page.
@@ -30,8 +31,8 @@ const RIGHT: &str = "soulbans.menu";
 pub struct State {
     /// The names of accounts looked up, which the server does not know otherwise.
     found: Mutex<HashMap<u128, String>>,
-    /// When each user last made the server ask the account service; the console is 0.
-    looked: Mutex<HashMap<u128, Instant>>,
+    /// The questions to the account service, shared with the threads that ask.
+    lookups: Arc<Mutex<Lookups>>,
     /// Held while `config.toml` is read, changed and written.
     editing: Mutex<()>,
 }

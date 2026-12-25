@@ -4,9 +4,8 @@ Both `config.toml` and `lang/` are in `plugins/soulbans/` and are written on the
 Apply changes with `/soulbans reload`.
 
 With [Soul2Web](https://github.com/megapanelcloud/soul2web) the settings can also be changed in
-the browser, by the console and by players with `soulbans.admin` who are in the game. A save
-writes only the values of the form into `config.toml`, keeps its comments and reads it in at once.
-`config-version` and the texts are not in the form.
+the browser, by the console and by players with `soulbans.admin` who are in the game, see
+[Saving from the browser](#saving-from-the-browser).
 
 A wrong value never stops the plugin, since bans have to hold: it is named in the log and the
 default is used. A `config.toml` that cannot be read at all keeps the settings in force on reload,
@@ -62,6 +61,26 @@ reasons = ["Spam", "Insults", "Harassment", "Cheating", "Griefing", "Advertising
 ```
 
 Each list shows at most 21 entries. A moderator only sees the durations their rights allow.
+
+## Saving from the browser
+
+A save puts the changed values into `config.toml` and reads it in at once. `config-version` and
+the texts are not in the form.
+
+What you did not change stays: comments, other keys and tables, the line ends (also Windows) and
+the rights of the file. A list entry that stays keeps the comments above it and at the end of its
+line, a warning step that stays keeps its whole `[[escalation]]` block, keys of your own included.
+
+What goes when you remove something:
+
+- Of a removed warning step, everything inside its block: keys of your own and the comments
+  between or behind its lines. Changing a step to `kick` removes its `duration` line.
+- Of a removed list entry, the comment at the end of its line.
+- Comments on their own lines above a removed step or entry stay, above what follows.
+
+A step counts as the same one if it has the same number of warnings, otherwise the same
+punishment, otherwise the same place in the list. An edited list entry keeps the comments of its
+place. Steps that are not written as `[[escalation]]` blocks are rewritten as blocks.
 
 ## Texts
 

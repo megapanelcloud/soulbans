@@ -1,23 +1,20 @@
 //! The list of players and the search for one by name.
 
 use std::collections::HashSet;
-use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 use soul2web_api::{Request, Response};
 use soulshale_plugin::{Player, Result, Uuid};
 
+use super::lookup::{self, Failed};
 use super::{Visitor, answer, refused};
 use crate::SoulBans;
 use crate::actions::view::{self, Standing};
 use crate::actions::{Filter, Target};
-use crate::commands::{MAX_NAME, known, looked_up};
+use crate::commands::{MAX_NAME, known};
 use crate::core::{Core, lock};
 use crate::logic::book::uuid_text;
-use crate::logic::web::{matches, page, ready, shown_online};
-
-/// Shortest time between two questions to the account service by one user.
-const LOOKUP_GAP: Duration = Duration::from_secs(3);
+use crate::logic::web::{matches, page, shown_online};
 
 /// Looked up names kept; more start over.
 const MAX_FOUND: usize = 500;
@@ -101,19 +98,6 @@ pub fn list(this: &SoulBans, visitor: Visitor, request: &Request) -> Result<Resp
     ))
 }
 
-/// Whether this user may make the server ask the account service now.
-fn may_look_up(this: &SoulBans, visitor: Visitor) -> bool {
-    let key = visitor.who.map_or(0, Uuid::to_u128);
-    let mut looked = lock(&this.web.looked);
-    let at = Instant::now();
-    looked.retain(|_, last| !ready(Some(*last), at, LOOKUP_GAP));
-    let free = ready(looked.get(&key).copied(), at, LOOKUP_GAP);
-    if free {
-        looked.insert(key, at);
-    }
-    free
-}
-
 /// `GET api/find?name=`: the player of a name, as `/punish <player>` finds it.
 pub fn find(this: &SoulBans, visitor: Visitor, request: &Request) -> Response {
     let name: String = request
@@ -128,10 +112,11 @@ pub fn find(this: &SoulBans, visitor: Visitor, request: &Request) -> Response {
     }
     let target = match known(&this.core, &name) {
         Some(target) => target,
-        None if !may_look_up(this, visitor) => return refused(429, "wait"),
-        None => match looked_up(&name) {
-            Some(target) => target,
-            None => return refused(404, "unknown"),
+        None => match lookup::account(this, visitor.who.map_or(0, Uuid::to_u128), &name) {
+            Ok(target) => target,
+            Err(Failed::Unknown) => return refused(404, "unknown"),
+            Err(Failed::Busy) => return refused(429, "wait"),
+            Err(Failed::NoAnswer) => return refused(503, "service"),
         },
     };
     let id = target.uuid.to_u128();

@@ -47,6 +47,8 @@ pub struct Core {
     locales: Mutex<HashMap<u128, String>>,
     /// The players with a menu of this plugin open.
     pub menus: Mutex<HashMap<u128, Session>>,
+    /// Held while the files are read in anew: the last to read is the one that stays.
+    reloading: Mutex<()>,
 }
 
 /// Ids left free above the highest readable one of a damaged file.
@@ -115,6 +117,7 @@ impl Core {
             staff: Staff::open(&dir),
             started: now(),
             stopping: AtomicBool::new(false),
+            reloading: Mutex::default(),
             dir,
             settings: RwLock::new(Arc::new(settings)),
             texts: RwLock::new(Arc::new(texts)),
@@ -270,6 +273,8 @@ impl Core {
     /// Reads settings and texts anew; what is wrong with them. An unreadable config.toml
     /// keeps the settings that are in force.
     pub fn reload(&self) -> Vec<String> {
+        // Held over reading files only, never over a call into the server.
+        let _one_at_a_time = lock(&self.reloading);
         let (settings, mut problems) = match read_settings(&self.dir) {
             Ok((settings, problems)) => (Arc::new(settings), problems),
             Err(why) => (

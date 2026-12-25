@@ -6,6 +6,7 @@ use soul2web_api::Values;
 use crate::config::{self, File};
 use crate::logic::duration;
 use crate::logic::edit::{self, Setting, StepText, Wrong};
+use crate::logic::rewrite;
 
 /// The new values, each checked together with the others of the file.
 pub struct Changes {
@@ -161,13 +162,16 @@ fn check_steps(
 
 /// The text of the file with the changes, still readable.
 pub fn apply(text: &str, changes: &Changes) -> std::result::Result<String, String> {
-    let mut text = text.to_owned();
-    for (key, setting) in &changes.values {
-        text = edit::set(&text, key, setting)?;
-    }
-    if let Some(steps) = &changes.steps {
-        text = edit::set_steps(&text, steps)?;
-    }
+    let text = rewrite::keeping_line_ends(text, |text| {
+        let mut text = text.to_owned();
+        for (key, setting) in &changes.values {
+            text = rewrite::set(&text, key, setting)?;
+        }
+        match &changes.steps {
+            Some(steps) => rewrite::set_steps(&text, steps),
+            None => Ok(text),
+        }
+    })?;
     // What the plugin reads afterwards has to be readable.
     config::read(&text)?;
     Ok(text)

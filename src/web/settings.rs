@@ -1,7 +1,7 @@
 //! `config.toml` as a form of Soul2Web, for `soulbans.admin`.
 
 use soul2web_api::{Label, Saved, Settings, User, Values};
-use soulshale_plugin::{Ctx, Error, Result, warn};
+use soulshale_plugin::{Ctx, Result, warn};
 
 use super::check::{apply, check};
 use super::form::{form, locked_form, why};
@@ -21,11 +21,11 @@ fn admin(user: &User) -> Option<Visitor> {
         .filter(|v| actions::may(v.who, "admin"))
 }
 
-fn read(this: &SoulBans) -> Result<String> {
+fn read(this: &SoulBans) -> Result<String, String> {
     match files::read_text(&this.core.dir().join(NAME)) {
         Ok(text) => Ok(text),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(DEFAULT.to_owned()),
-        Err(e) => Err(Error::msg(format!("{NAME} cannot be read: {e}"))),
+        Err(e) => Err(format!("{NAME} cannot be read: {e}")),
     }
 }
 
@@ -33,7 +33,7 @@ pub fn show(this: &SoulBans, _: &Ctx<'_>, user: &User) -> Settings {
     if admin(user).is_none() {
         return locked_form();
     }
-    let file = read(this).and_then(|text| config::file(&text).map_err(Error::msg));
+    let file = read(this).and_then(|text| config::file(&text));
     match file {
         Ok(file) => form(this.core.texts().languages(), &file),
         Err(e) => {
@@ -46,12 +46,13 @@ pub fn show(this: &SoulBans, _: &Ctx<'_>, user: &User) -> Settings {
     }
 }
 
-/// Writes the changes and reads them in; `Err` holds what is wrong per field.
-fn write(this: &SoulBans, values: &Values) -> Result<Saved> {
+/// Writes the changes and reads them in; wrong values are named per field. `Err`: why the
+/// file could not be changed.
+fn write(this: &SoulBans, values: &Values) -> Result<Saved, String> {
     // Held for reading and writing only: two saves must not undo each other.
     let guard = lock(&this.web.editing);
     let text = read(this)?;
-    let file = config::file(&text).map_err(Error::msg)?;
+    let file = config::file(&text)?;
     let changes = match check(values, &file) {
         Ok(changes) => changes,
         Err(wrong) => {
@@ -61,9 +62,9 @@ fn write(this: &SoulBans, values: &Values) -> Result<Saved> {
             return Ok(refused);
         }
     };
-    let text = apply(&text, &changes).map_err(Error::msg)?;
+    let text = apply(&text, &changes)?;
     files::replace(&this.core.dir().join(NAME), text)
-        .map_err(|e| Error::msg(format!("{NAME} cannot be written: {e}")))?;
+        .map_err(|e| format!("{NAME} cannot be written: {e}"))?;
     drop(guard);
     let problems = this.core.reload();
     for problem in &problems {
@@ -75,6 +76,16 @@ fn write(this: &SoulBans, values: &Values) -> Result<Saved> {
     })
 }
 
+/// What the form says when the file could not be changed. Soul2Web only takes it for a
+/// refusal with a field to mark.
+fn not_saved(values: &Values) -> Saved {
+    let field = values.0.keys().next().map_or("language", String::as_str);
+    Saved::invalid(field, Label::from("Not saved.").de("Nicht gespeichert.")).message(
+        Label::from("config.toml could not be saved; nothing was changed. The server log says why.")
+            .de("config.toml ließ sich nicht speichern; nichts wurde geändert. Das Server-Log sagt, warum."),
+    )
+}
+
 pub fn save(this: &SoulBans, _: &Ctx<'_>, user: &User, values: &Values) -> Result<Saved> {
     if admin(user).is_none() {
         return Ok(Saved::done().error(
@@ -82,5 +93,8 @@ pub fn save(this: &SoulBans, _: &Ctx<'_>, user: &User, values: &Values) -> Resul
             Label::from("Only soulbans.admin, in the game.").de("Nur soulbans.admin, im Spiel."),
         ));
     }
-    write(this, values)
+    Ok(write(this, values).unwrap_or_else(|why| {
+        warn!("{why}");
+        not_saved(values)
+    }))
 }

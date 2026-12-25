@@ -13,7 +13,18 @@ pub fn replace(path: &Path, content: impl AsRef<[u8]>) -> io::Result<()> {
         fs::create_dir_all(folder)?;
     }
     let next = path.with_extension("tmp");
+    // One a crash left behind may not be writable.
+    match fs::remove_file(&next) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
     let mut file = File::create(&next)?;
+    // Whoever could not read the old file cannot read the new one.
+    match fs::metadata(path) {
+        Ok(old) => file.set_permissions(old.permissions())?,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
     file.write_all(content.as_ref())?;
     file.sync_all()?;
     fs::rename(&next, path)
@@ -105,6 +116,22 @@ pub mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_replaced_file_keeps_its_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = Folder::new("permissions");
+        let file = folder.path().join("config.toml");
+        replace(&file, "a").unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+        replace(&file, "b").unwrap();
+        let mode = fs::metadata(&file).unwrap().permissions().mode();
+        assert_eq!(
+            (mode & 0o777, fs::read_to_string(&file).unwrap()),
+            (0o600, "b".into())
+        );
     }
 
     #[test]

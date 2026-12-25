@@ -50,10 +50,11 @@ work in a web browser, on a computer or a phone, light or dark, in English or Ge
 SoulBans works the same in the game.
 
 - The players who are online, banned or silenced, and a search by name, also for players who are
-  away.
+  away or were never on the server.
 - Per player what is in force and the whole history.
 - Punishing with the durations and reasons of the menu, lifting after a question.
-- A form for the settings of `config.toml`, which keeps the comments in the file.
+- A form for the settings of `config.toml`. It changes what you change and keeps your comments,
+  see [docs/CONFIGURATION.md](docs/CONFIGURATION.md#saving-from-the-browser).
 
 | Players | One player |
 |---|---|
@@ -63,7 +64,7 @@ SoulBans works the same in the game.
 |---|---|
 | ![Choosing duration and reason of a ban](docs/images/web-ban.png) | <img src="docs/images/web-phone.png" alt="A player on a phone, dark and in German" width="260"> |
 
-**Set up:** put [Soul2Web](https://github.com/megapanelcloud/soul2web) 0.1.1 or newer into
+**Set up:** put [Soul2Web](https://github.com/megapanelcloud/soul2web) 0.2.0 or newer into
 `plugins/` next to SoulBans and restart. Give your moderators `soul2web.use` and `soulbans.menu`,
 plus the rights of what they may do (operators have all of them). `/web` in the game sends a link;
 open it and choose SoulBans. Soul2Web's documentation says how to make the page reachable from
@@ -79,6 +80,9 @@ and others are told as usual.
   logged in. A link from the console (`web`) has every right and counts as the console.
 - **Settings** can be changed by the console and by players with `soulbans.admin`.
 - Players hidden by a vanish plugin are not shown as online to those who cannot see them.
+- A search for a name the server never saw asks the account service. So that nobody can use up
+  what the server may ask there, one user can do that every three seconds, two at once and twenty
+  a minute in all.
 - Reasons are chosen from `menu.reasons`; a text of your own needs the commands.
 - Deleting a history stays in the game and the console (`/soulbans deletehistory`).
 

@@ -126,6 +126,12 @@ async function showList() {
   const query = new URLSearchParams({ list: state.list, q: state.q, page: state.page });
   const answer = await call("api/list?" + query);
   if (asked !== state.asked) return;
+  // A list somebody may no longer see: back to the players online, which only need the page.
+  if (answer.status === 403 && answer.data?.code === "rights" && state.list !== "online") {
+    toast(answer.error, true);
+    location.hash = "list=online";
+    return;
+  }
   if (blocked(answer)) return;
   if (answer.error) return toast(answer.error, true);
   const data = answer.data;

@@ -10,8 +10,8 @@ mod records;
 use std::sync::Arc;
 
 use soulshale_plugin::{
-    ArgType, Command, Concurrent, Invocation, Load, OfflinePlayer, PermissionDefault, Player,
-    Result, Sender, Uuid, scheduler, warn,
+    ArgType, Command, Concurrent, Error, Invocation, Load, OfflinePlayer, PermissionDefault,
+    Player, Result, Sender, Uuid, scheduler, warn,
 };
 
 use crate::SoulBans;
@@ -98,16 +98,17 @@ pub fn known(core: &Core, name: &str) -> Option<Target> {
 }
 
 /// The account of a name the server never saw. Waits for the account service.
-pub fn looked_up(name: &str) -> Option<Target> {
+pub fn looked_up(name: &str) -> Result<Target> {
     #[derive(serde::Deserialize)]
     struct Profile {
         id: String,
         name: String,
     }
-    let json = OfflinePlayer::lookup(name, 0).ok()?;
-    let profile: Profile = serde_json::from_str(&json).ok()?;
-    let uuid = Uuid::from_u128(uuid_text::parse(&profile.id)?);
-    Some(Target {
+    let json = OfflinePlayer::lookup(name, 0)?;
+    let unreadable = || Error::msg("the profile cannot be read");
+    let profile: Profile = serde_json::from_str(&json).map_err(|_| unreadable())?;
+    let uuid = Uuid::from_u128(uuid_text::parse(&profile.id).ok_or_else(unreadable)?);
+    Ok(Target {
         uuid,
         name: profile.name,
     })
@@ -128,8 +129,8 @@ pub fn with_target(
     }
     let core = Arc::clone(core);
     scheduler::run_async(move || match looked_up(&name) {
-        Some(target) => f(&core, target),
-        None => {
+        Ok(target) => f(&core, target),
+        Err(_) => {
             warn!("no account of the name {name} was found");
             core.say(who, "error.unknown-player", &[("player", &name)]);
         }

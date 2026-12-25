@@ -6,10 +6,12 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 Needs Soulshale `v0.1.0-beta.39+mc26.4.1` or newer. In the game everything is as in 0.2.0.
 
-- Moderation in the browser with [Soul2Web](https://github.com/megapanelcloud/soul2web) 0.1.1 or
+- Moderation in the browser with [Soul2Web](https://github.com/megapanelcloud/soul2web) 0.2.0 or
   newer, which is optional: player lists and search, histories, punishing and lifting with the
   same rights and limits as in the game. Moderators have to be in the game while they use it.
-- The settings of `config.toml` as a web form for `soulbans.admin`; comments in the file stay.
+- The settings of `config.toml` as a web form for `soulbans.admin`. A save keeps your comments,
+  your own keys in warning steps, the line ends and the file rights. Comments inside a step you
+  remove and at the end of the line of a removed entry go with it.
 
 ## 0.2.0
 
