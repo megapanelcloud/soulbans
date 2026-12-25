@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <link rel="icon" href="../../ui/icon.png">
   <title>SoulBans · Soul2Web</title>
   <link rel="stylesheet" href="../../ui/plugin.css">
@@ -10,30 +11,31 @@
 </head>
 <body>
   <header class="bar">
-    <a href="../../">← Soul2Web</a>
+    <a class="crumb" href="../../">Soul2Web</a>
     <strong>SoulBans</strong>
     <span id="me" class="muted"></span>
   </header>
   <main>
-    <section id="notice" class="card notice" hidden></section>
+    <p id="loading" class="empty loading" role="status" hidden></p>
+    <section id="notice" class="card empty notice" role="alert" hidden></section>
     <div id="list-view" hidden>
-      <nav id="tabs" class="tabs"></nav>
+      <nav id="tabs" class="segmented"></nav>
       <form id="search" class="search" autocomplete="off">
         <input id="q" type="search" maxlength="48">
-        <button id="find"></button>
+        <button id="find" class="quiet"></button>
       </form>
-      <ul id="players" class="players"></ul>
+      <ul id="players" class="group"></ul>
       <div id="pager" class="pager"></div>
     </div>
     <div id="player-view" hidden>
-      <p><a id="back" href="#"></a></p>
+      <a id="back" class="crumb" href="#"></a>
       <section id="person" class="card person"></section>
-      <section id="punish" class="card"></section>
-      <section id="history" class="card"></section>
+      <section id="punish"></section>
+      <section id="history"></section>
     </div>
   </main>
   <dialog id="dialog"></dialog>
-  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="texts.js" defer></script>
   <script src="app.js" defer></script>
 </body>

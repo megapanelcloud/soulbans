@@ -1,79 +1,69 @@
 /* SoulBans' page on top of Soul2Web's look (ui/plugin.css). */
-main { max-width: 760px; padding-top: 18px; }
-h1 { font-size: 1.35rem; overflow-wrap: anywhere; }
-h2.next { margin-top: 20px; }
-h3 { font-size: .9rem; margin: 16px 0 8px; }
-.small { font-size: .85rem; }
-.card { margin-bottom: 14px; }
-.notice { text-align: center; padding: 36px 20px; }
+main { max-width: 760px; }
+h1 { font-size: 1.5rem; overflow-wrap: anywhere; }
+section { margin-bottom: 1.75rem; }
+.card.notice { padding-block: 2.5rem; }
+.notice::before { content: ""; display: block; width: 2.5rem; height: 2.5rem; margin: 0 auto 1rem;
+  background: var(--field-line);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M5 8V6a5 5 0 0 1 10 0v2h.5A1.5 1.5 0 0 1 17 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 17.5v-8A1.5 1.5 0 0 1 4.5 8H5Zm2 0h6V6a3 3 0 0 0-6 0v2Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M5 8V6a5 5 0 0 1 10 0v2h.5A1.5 1.5 0 0 1 17 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 17.5v-8A1.5 1.5 0 0 1 4.5 8H5Zm2 0h6V6a3 3 0 0 0-6 0v2Z'/%3E%3C/svg%3E")
+    center / contain no-repeat; }
 
-.tabs { display: flex; gap: 6px; margin-bottom: 12px; background: var(--sunken); border-radius: 12px; padding: 4px; }
-.tab { flex: 1; background: transparent; color: var(--muted); }
-.tab.shown { background: var(--surface); color: var(--text); border-color: var(--line); }
-
-.search { display: flex; gap: 8px; margin-bottom: 12px; }
+.search { display: flex; gap: .5rem; margin: .75rem 0; }
 .search input { flex: 1; min-width: 0; }
 
-.players, .entries { list-style: none; margin: 0; padding: 0; }
-.players li { margin-bottom: 8px; }
-.players .empty { text-align: center; padding: 28px 12px; }
-.player { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; white-space: normal;
-  background: var(--surface); color: var(--text); border-color: var(--line); padding: 10px 12px; border-radius: 12px; }
-.player:hover { border-color: var(--accent); }
-.who { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.group .player { gap: .75rem; padding-block: .5rem; }
+.who { display: flex; flex-direction: column; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .375rem; }
+.badges:empty { display: none; }
+/* A row that is one button. */
+.group > li.bare { display: block; padding: 0; }
+.bare .item { padding: .625rem 1rem; }
 
-.avatar { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
-  font-weight: 700; color: #fff; }
-.hue0 { background: #4c72d9; } .hue1 { background: #2f8f6b; } .hue2 { background: #a1601f; }
-.hue3 { background: #8a55c4; } .hue4 { background: #b4475f; } .hue5 { background: #257f9b; }
+.avatar { flex: none; width: 2.5rem; height: 2.5rem; border-radius: .75rem; display: grid;
+  place-items: center; font-weight: 700; color: #fff; }
+.hue0 { background: #3b62c4; } .hue1 { background: #23775a; } .hue2 { background: #93561a; }
+.hue3 { background: #7c48b3; } .hue4 { background: #a63d55; } .hue5 { background: #1d6c85; }
 
-.presence { font-size: .8rem; font-weight: 400; color: var(--muted); }
-.presence::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-  margin-right: 6px; background: var(--line); }
-.presence.on::before { background: var(--ok); }
-.pill.bad { color: var(--bad); }
+.presence { font-size: .8125rem; font-weight: 400; color: var(--muted); }
+.presence::before { content: ""; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%;
+  margin-right: .375rem; border: 1.5px solid var(--field-line); }
+.presence.on::before { background: var(--ok); border-color: var(--ok); }
 
-.pager { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
-.pager .total { margin-left: auto; }
+.pager { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-top: .75rem; }
+.pager .total { margin-left: auto; font-size: .8125rem; }
 
-.person { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
-.action { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-button.danger { background: var(--bad); color: #fff; }
+.card.person { display: flex; align-items: center; gap: .875rem; flex-wrap: wrap; margin-top: .25rem; }
+#back { margin-bottom: .5rem; }
 
-.entry { border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
-.entry:first-child { border-top: 0; }
-.entry.active { border-left: 3px solid var(--warn); padding-left: 10px; }
-.entry .head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.entry .head button { margin-left: auto; padding: 4px 12px; }
+/* Punishments are red rows of a list; what is locked says why at the right edge. */
+.bare .why { margin-left: auto; font-size: .8125rem; font-weight: 400; }
+.bare .item:not(:disabled)::after { margin-left: auto; }
+.group button.item.lift { color: var(--accent); }
+.next { margin-top: 1.75rem; }
 
-dialog { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 16px;
-  padding: 20px; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
-dialog::backdrop { background: rgb(6 8 14 / .55); }
-dialog h2 { overflow-wrap: anywhere; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip input { position: absolute; opacity: 0; pointer-events: none; }
-.chip span { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px;
-  cursor: pointer; overflow-wrap: anywhere; }
-.chip input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
-.chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-.summary { background: var(--sunken); border-radius: 10px; padding: 10px 12px; margin: 16px 0 0;
+.group > li.entry { display: block; overflow-wrap: anywhere; }
+.entry .head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: .25rem .625rem; }
+.entry .head .pill { justify-self: start; }
+.entry .head button { grid-column: 3; grid-row: 1; }
+
+/* The dialog's "What it will be". */
+.summary { background: var(--fill); border-radius: .75rem; padding: .625rem .875rem;
   overflow-wrap: anywhere; }
-dialog .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+dialog p.summary { margin-top: 1rem; }
 dialog .buttons button { white-space: normal; }
-
-#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 10;
-  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--ok);
-  border-radius: 10px; padding: 10px 16px; box-shadow: var(--shadow); width: max-content;
-  max-width: calc(100vw - 24px); }
-#toast.bad { border-left-color: var(--bad); }
+.chip span { overflow-wrap: anywhere; }
 
 @media (max-width: 520px) {
-  .player { flex-wrap: wrap; }
-  .badges { margin-left: 0; width: 100%; justify-content: flex-start; }
-  .badges:empty { display: none; }
   .search { flex-wrap: wrap; }
   .search button { width: 100%; }
-  .action { flex: 1 1 40%; align-items: stretch; text-align: center; }
+  .badges { width: 100%; justify-content: flex-start; order: 1; padding-left: 3.25rem; }
+  .group .player { flex-wrap: wrap; }
+  .group .player.disclosure::after { position: absolute; right: 1rem; top: 1.4rem; }
+  .group .player .who { padding-right: 1.5rem; }
+  .entry .head { grid-template-columns: minmax(0, 1fr) auto; }
+  .entry .head .pill { grid-column: 1; grid-row: 2; }
+  .entry .head button { grid-column: 2; grid-row: 1 / span 2; }
 }

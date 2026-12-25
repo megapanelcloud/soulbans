@@ -28,7 +28,7 @@ let toastTimer;
 function toast(text, bad = false) {
   const box = $("toast");
   box.textContent = text;
-  box.classList.toggle("bad", bad);
+  box.className = bad ? "toast bad" : "toast ok";
   box.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { box.hidden = true; }, bad ? 6000 : 2500);
@@ -58,8 +58,9 @@ async function call(path, body) {
 }
 
 /** Shows a whole-page message instead of the lists, such as for somebody not in the game. */
-function notice(text) {
-  $("notice").textContent = text || "";
+function notice(text, title, retry) {
+  $("notice").replaceChildren(...(text ? [el("h2", {}, title), el("p", {}, text),
+    retry ? el("button", { class: "quiet", onclick: retry }, T.retry) : null].filter(Boolean) : []));
   $("notice").hidden = !text;
   if (text) {
     $("list-view").hidden = true;
@@ -69,10 +70,27 @@ function notice(text) {
 
 function blocked(answer) {
   if (answer.status === 401 || (answer.status === 403 && answer.data)) {
-    notice(answer.error);
+    const code = answer.status === 401 ? "login" : answer.data.code === "away" ? "away" : "rights";
+    notice(answer.error, T["title_" + code]);
     return true;
   }
   return false;
+}
+
+/** An error with nothing to show behind it gets the page, otherwise a toast. */
+function failed(answer, retry) {
+  if ($("list-view").hidden && $("player-view").hidden) notice(answer.error, T.title_failed, retry);
+  else toast(answer.error, true);
+}
+
+/** `call`, with a spinner when nothing is shown yet and the answer takes noticeably long. */
+async function load(path) {
+  const empty = $("list-view").hidden && $("player-view").hidden && $("notice").hidden;
+  const waiting = empty && setTimeout(() => { $("loading").hidden = false; }, 400);
+  const answer = await call(path);
+  clearTimeout(waiting);
+  $("loading").hidden = true;
+  return answer;
 }
 
 function avatar(name) {
@@ -107,15 +125,15 @@ function pager(page, pages, turn) {
 function tabs(data) {
   const shown = [["online", true], ["banned", data.banned], ["silenced", data.silenced]];
   $("tabs").replaceChildren(...shown.filter(([, may]) => may).map(([list]) => el("button", {
-    class: list === state.list ? "tab shown" : "tab",
-    "aria-pressed": list === state.list,
+    type: "button",
+    "aria-pressed": String(list === state.list),
     onclick: () => { location.hash = "list=" + list; },
   }, T[list])));
 }
 
 function card(player) {
-  return el("li", {}, el("button", {
-    class: "player",
+  return el("li", { class: "bare" }, el("button", {
+    class: "item player disclosure",
     onclick: () => { location.hash = "player=" + player.uuid; },
   }, avatar(player.name), el("span", { class: "who" }, el("b", {}, player.name), presence(player.online)),
   el("span", { class: "badges" }, ...badges(player))));
@@ -124,7 +142,7 @@ function card(player) {
 async function showList() {
   const asked = ++state.asked;
   const query = new URLSearchParams({ list: state.list, q: state.q, page: state.page });
-  const answer = await call("api/list?" + query);
+  const answer = await load("api/list?" + query);
   if (asked !== state.asked) return;
   // A list somebody may no longer see: back to the players online, which only need the page.
   if (answer.status === 403 && answer.data?.code === "rights" && state.list !== "online") {
@@ -133,7 +151,7 @@ async function showList() {
     return;
   }
   if (blocked(answer)) return;
-  if (answer.error) return toast(answer.error, true);
+  if (answer.error) return failed(answer, showList);
   const data = answer.data;
   notice("");
   $("player-view").hidden = true;
@@ -144,7 +162,7 @@ async function showList() {
   const empty = state.q ? T.empty_search : T["empty_" + state.list];
   $("players").replaceChildren(...(data.players.length
     ? data.players.map(card)
-    : [el("li", { class: "empty muted" }, empty)]));
+    : [el("li", { class: "empty" }, empty)]));
   $("pager").replaceChildren(...pager(data.page, data.pages, (page) => { state.page = page; showList(); }),
     el("span", { class: "muted total" }, fill(T.total, { count: data.total })));
 }
@@ -191,7 +209,8 @@ function openDialog(title, content, confirm, confirmClass, run) {
   const yes = el("button", { type: "button", class: confirmClass, onclick: () => run(yes) }, confirm);
   const dialog = $("dialog");
   dialog.replaceChildren(el("h2", {}, title), ...content, el("div", { class: "buttons" },
-    el("button", { type: "button", class: "quiet", onclick: closeDialog }, T.cancel), yes));
+    el("button", { type: "button", class: "quiet", autofocus: !content.some((c) => c.matches(".chips")),
+      onclick: closeDialog }, T.cancel), yes));
   dialog.showModal();
   return yes;
 }
@@ -240,27 +259,28 @@ function liftDialog(player, kind, label, id) {
     (button) => act(button, "api/lift", { uuid: player.uuid, kind, id: id === undefined ? null : id }));
 }
 
-function actionButton(player, action, reasons) {
+function actionRow(player, action, reasons) {
   const why = action.locked && T["locked_" + action.locked];
-  return el("div", { class: "action" },
+  return el("li", { class: "bare" },
     el("button", {
-      class: action.kind === "warning" || action.kind === "kick" ? "quiet" : "",
+      class: why ? "item danger" : "item danger disclosure",
       disabled: Boolean(why),
       onclick: () => punishDialog(player, action, reasons),
-    }, action.label),
-    why && el("span", { class: "muted small" }, why));
+    }, action.label, why ? el("span", { class: "why" }, why) : null));
 }
 
 function punishSection(player) {
-  const actions = player.actions.map((action) => actionButton(player, action, player.reasons));
-  const lifts = player.lifts.map((lift) => el("button", {
-    class: "quiet lift",
+  const actions = player.actions.map((action) => actionRow(player, action, player.reasons));
+  const lifts = player.lifts.map((lift) => el("li", { class: "bare" }, el("button", {
+    class: "item lift disclosure",
     onclick: () => liftDialog(player, lift.kind, lift.label),
-  }, fill(T.lift_of, { kind: lift.label })));
-  $("punish").replaceChildren(el("h2", {}, T.punish), actions.length
-    ? el("div", { class: "actions" }, ...actions)
-    : el("p", { class: "muted" }, T.no_rights));
-  if (lifts.length) $("punish").append(el("h2", { class: "next" }, T.in_force), el("div", { class: "actions" }, ...lifts));
+  }, fill(T.lift_of, { kind: lift.label }))));
+  $("punish").replaceChildren(el("h2", { class: "group-title" }, T.punish), actions.length
+    ? el("ul", { class: "group" }, ...actions)
+    : el("p", { class: "card muted" }, T.no_rights));
+  if (lifts.length) {
+    $("punish").append(el("h2", { class: "group-title next" }, T.in_force), el("ul", { class: "group" }, ...lifts));
+  }
 }
 
 function entry(player, item) {
@@ -269,7 +289,7 @@ function entry(player, item) {
       el("b", {}, "#" + item.id + " " + item.label),
       el("span", { class: item.active ? "pill warn" : "pill" }, item.state),
       item.lift && el("button", {
-        class: "quiet small",
+        class: "quiet",
         onclick: () => liftDialog(player, item.kind, item.label, item.kind === "warning" ? item.id : null),
       }, T.lift_entry)),
     el("div", { class: "muted small" }, fill(T.entry_by, { date: when.format(item.at), moderator: item.moderator })),
@@ -282,9 +302,9 @@ function historySection(player) {
   $("history").hidden = !history;
   if (!history) return;
   const turn = (page) => { state.history = page; showPlayer(); };
-  $("history").replaceChildren(el("h2", {}, T.history), history.entries.length
-    ? el("ul", { class: "entries" }, ...history.entries.map((item) => entry(player, item)))
-    : el("p", { class: "muted" }, T.history_empty),
+  $("history").replaceChildren(el("h2", { class: "group-title" }, T.history), history.entries.length
+    ? el("ul", { class: "group" }, ...history.entries.map((item) => entry(player, item)))
+    : el("p", { class: "card muted" }, T.history_empty),
   el("div", { class: "pager" }, ...pager(history.page, history.pages, turn),
     el("span", { class: "muted total" }, fill(T.entries, { count: history.total }))));
 }
@@ -292,7 +312,7 @@ function historySection(player) {
 async function showPlayer() {
   const asked = ++state.asked;
   const query = new URLSearchParams({ uuid: state.uuid, page: state.history });
-  const answer = await call("api/player?" + query);
+  const answer = await load("api/player?" + query);
   if (asked !== state.asked) return;
   if (blocked(answer)) return;
   if (answer.error) {
@@ -337,6 +357,7 @@ $("q").placeholder = T.search;
 $("q").setAttribute("aria-label", T.search);
 $("find").textContent = T.find;
 $("back").textContent = T.back;
+$("loading").textContent = T.loading;
 $("back").addEventListener("click", (event) => { event.preventDefault(); location.hash = "list=" + state.list; });
 $("search").addEventListener("submit", (event) => { event.preventDefault(); find(); });
 let typing;
