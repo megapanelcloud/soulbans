@@ -2,6 +2,15 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.3.0
+
+Needs Soulshale `v0.1.0-beta.39+mc26.4.1` or newer. In the game everything is as in 0.2.0.
+
+- Moderation in the browser with [Soul2Web](https://github.com/megapanelcloud/soul2web) 0.1.1 or
+  newer, which is optional: player lists and search, histories, punishing and lifting with the
+  same rights and limits as in the game. Moderators have to be in the game while they use it.
+- The settings of `config.toml` as a web form for `soulbans.admin`; comments in the file stay.
+
 ## 0.2.0
 
 A new look for everything players and moderators see. Punishments, protection and records work as

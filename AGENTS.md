@@ -9,12 +9,13 @@ with examples.
 ## This plugin
 
 - Kind: native (Rust)
-- Oldest Soulshale release supported: `v0.1.0-beta.37+mc26.4.1` (the SDK is pinned to it in
+- Oldest Soulshale release supported: `v0.1.0-beta.39+mc26.4.1` (the SDK is pinned to it in
   `Cargo.toml`)
 - Build: `cargo build --release`; `scripts/package.sh` writes the `.soul` package
 - Test: `cargo test` for the logic; on a local server with
   [soulshale-bots](https://github.com/hthoene/soulshale-bots), with players in two worlds,
-  soulshale-placeholders and a permission for a moderator who is no operator
+  soulshale-placeholders and a permission for a moderator who is no operator; the web page also with
+  [Soul2Web](https://github.com/megapanelcloud/soul2web) in a browser, and once without it
 - Licences: after every change of `Cargo.lock` or `rust-toolchain.toml` run
   `scripts/third-party-licenses.py` (Python 3) and commit `THIRD_PARTY_LICENSES`;
   `scripts/package.sh` packs it.
@@ -27,12 +28,14 @@ with examples.
 | `src/lib.rs` | Start and registration, nothing else |
 | `src/config.rs` | Typed settings with defaults and `config-version` |
 | `src/logic/` | Rules without SDK calls, unit-tested; knows none of the other parts |
-| `src/actions/` | What moderators do, the same for commands, menu and warning steps |
+| `src/actions/` | What moderators do, the same for commands, menu, web page and warning steps; `view.rs` says who sees and may do what in menu and web page |
 | `src/commands/`, `src/events/`, `src/menus/` | Commands, what the player does, screens |
 | `src/storage/` | The only module that loads and saves |
 | `src/vanilla.rs` | Keeps the server's ban list a copy of the bans in force |
 | `src/placeholders.rs` | The placeholder API |
 | `src/feedback.rs` | Sounds and titles |
+| `src/web/` | The page in Soul2Web: routes and the settings form |
+| `web/` | The files of that page |
 | `lang/` | Texts per language; English is always there |
 | `lang/earlier/` | Texts earlier releases shipped, so that unchanged files follow |
 
@@ -65,6 +68,11 @@ A new feature gets a file of its own.
   game with `scheduler::run_on`.
 - **No panics on input.** Check lengths and ranges of everything from players, commands, configs
   and files.
+- **Web requests** check the right on every request, take no name or right from the browser and
+  put player texts on the page with `textContent` only. Soul2Web gets nothing that is only for
+  this plugin.
+- **Unsafe code** is denied; the one exception is the call into the server's ban list in
+  `src/vanilla.rs`.
 - **Menus stay closed boxes.** Cancel every click and drag while a menu is open.
 - **Bans fail closed.** Nothing may stop the plugin from loading over a wrong file, records that
   cannot be read never let a banned player back in unnoticed, and every ban in force stays on the

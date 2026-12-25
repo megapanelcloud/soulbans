@@ -7,7 +7,7 @@ chat bans and warnings with reasons and durations, a history per player and a me
 moderators. A native plugin, written from scratch for Soulshale.
 
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
-![Soulshale](https://img.shields.io/badge/Soulshale-0.1.0--beta.37%2B-6a5acd)
+![Soulshale](https://img.shields.io/badge/Soulshale-0.1.0--beta.39%2B-6a5acd)
 
 > [!TIP]
 > **Need a Minecraft server?** Host your Soulshale server at [MegaPanel](https://megapanel.cloud/): free Soulshale package, plugins, console and backups in one panel.
@@ -27,6 +27,8 @@ moderators. A native plugin, written from scratch for Soulshale.
 - **Clear feedback**: written out times and dates, clickable help and pages, a title for warned
   and silenced players and short sounds, both of which can be switched off.
 - **Warning steps**: an automatic timeout or ban at a number of warnings.
+- **In the browser too**, with [Soul2Web](#in-the-browser): punish, look things up, lift and change
+  the settings from a computer or a phone.
 - **Rights per action**, a longest duration for moderators, and a right that protects staff.
 - **Ban screen and messages** are yours to edit, in colour, in English and German, and every
   player reads them in the language of their client.
@@ -41,6 +43,45 @@ No IP bans and no stored IP addresses.
 |---|---|
 | ![The player list and the actions for one player](docs/images/menu.png) | ![The screen a banned player sees](docs/images/ban-screen.png) |
 
+## In the browser
+
+With [Soul2Web](https://github.com/megapanelcloud/soul2web) on the server, moderators can also
+work in a web browser, on a computer or a phone, light or dark, in English or German. Without it,
+SoulBans works the same in the game.
+
+- The players who are online, banned or silenced, and a search by name, also for players who are
+  away.
+- Per player what is in force and the whole history.
+- Punishing with the durations and reasons of the menu, lifting after a question.
+- A form for the settings of `config.toml`, which keeps the comments in the file.
+
+| Players | One player |
+|---|---|
+| ![The list of players on the web page](docs/images/web-players.png) | ![What is in force for a player and their history](docs/images/web-player.png) |
+
+| A ban | On a phone, in German |
+|---|---|
+| ![Choosing duration and reason of a ban](docs/images/web-ban.png) | <img src="docs/images/web-phone.png" alt="A player on a phone, dark and in German" width="260"> |
+
+**Set up:** put [Soul2Web](https://github.com/megapanelcloud/soul2web) 0.1.1 or newer into
+`plugins/` next to SoulBans and restart. Give your moderators `soul2web.use` and `soulbans.menu`,
+plus the rights of what they may do (operators have all of them). `/web` in the game sends a link;
+open it and choose SoulBans. Soul2Web's documentation says how to make the page reachable from
+other computers.
+
+**The rules are those of the game.** The server checks every request for the same rights and
+limits as the commands and the menu: `moderator-max-duration`, `soulbans.unlimited`,
+`soulbans.exempt`, own punishments and the warning interval. The moderator is named in the history,
+and others are told as usual.
+
+- **Moderators have to be in the game while they use the page.** The server does not know the
+  rights of a player who is away, so the page refuses them, even while Soul2Web still has them
+  logged in. A link from the console (`web`) has every right and counts as the console.
+- **Settings** can be changed by the console and by players with `soulbans.admin`.
+- Players hidden by a vanish plugin are not shown as online to those who cannot see them.
+- Reasons are chosen from `menu.reasons`; a text of your own needs the commands.
+- Deleting a history stays in the game and the console (`/soulbans deletehistory`).
+
 ## Install
 
 1. Download `soulbans-<version>.soul` from the releases and put it into the server's `plugins/`
@@ -48,15 +89,14 @@ No IP bans and no stored IP addresses.
 2. Restart the server.
 3. Give your moderators their rights (operators have all of them).
 
-**Updating:** replace the old `.soul` file and restart. Bans given with 0.1.0 are copied to the
+**Updating:** update Soulshale to beta.39 first, then replace the old `.soul` file and restart. Bans given with 0.1.0 are copied to the
 server's ban list after that start, 200 every five seconds. Your `config.toml` stays as it is; if it is older than 0.2.0, add `"lockblock", "lb"` to
 `muted-commands`. Texts you changed in `lang/` stay, the rest follows the new release, see
 [docs/CONFIGURATION.md](docs/CONFIGURATION.md#texts).
 After an update from 0.1.3 or older, staff with `soulbans.exempt` are protected while away once each has
 joined.
 
-The server needs Linux on x86-64 and Soulshale `v0.1.0-beta.37+mc26.4.1` or newer. This version is
-tested with beta.38.
+The server needs Linux on x86-64 and Soulshale `v0.1.0-beta.39+mc26.4.1` or newer.
 
 ## Commands
 
@@ -87,15 +127,12 @@ optional.
 ### `/ban`, `/kick`, `/pardon` and `/banlist`
 
 These four also exist in Minecraft. SoulBans takes their place, so that there is one set of
-records and one set of rules:
+records and one set of rules. The server's own commands stay as `/minecraft:ban`,
+`/minecraft:kick`, `/minecraft:pardon` and `/minecraft:banlist`.
 
-- Where the server has `commands.bukkit-commands` on (the default profile), Soulshale up to
-  beta.38 keeps its own commands. SoulBans hands the typed line over to `/soulbans ban`,
-  `/soulbans kick`, `/soulbans pardon` or `/soulbans banlist`, also when it is typed as
-  `/minecraft:ban` and so on. This applies to the console and to every player who has the SoulBans
-  right, the `minecraft.command.<name>` permission or operator status. So the server's permission
-  alone does not get past a protected player or the longest duration. Tab completion there is
-  still Minecraft's; type `/soulbans ban` to get SoulBans'.
+- A player who types one of these `minecraft:` names gets SoulBans' command. This applies to every
+  player who has the SoulBans right, the `minecraft.command.<name>` permission or operator status.
+  So the server's permission alone does not get past a protected player or the longest duration.
 - The console keeps `/minecraft:ban`, `/minecraft:kick`, `/minecraft:pardon` and selectors such
   as `/kick @a`. Players cannot use selectors with these four commands.
 - A ban that gets into the server's list another way, by `/minecraft:ban` on the console or by
@@ -103,9 +140,12 @@ records and one set of rules:
   `/unban` or `/pardon`**: a ban removed from the server's list alone is put back.
 - `/ban-ip`, `/pardon-ip` and `/banlist ips` stay Minecraft's. `/ban-ip` with a player's name
   also kicks a protected player; grant `minecraft.command.ban-ip` with that in mind.
-- Commands run through `/execute`, functions or command blocks are not handed over. A moderator
-  with `minecraft.command.execute` and `minecraft.command.kick` or `.ban` can therefore get past
-  protected players with `/execute run`: **do not give moderators these rights together**.
+- Command blocks cannot ban or kick: `ban`, `kick`, `minecraft:ban` and `minecraft:kick` in a
+  command block have no effect.
+- Commands run through `/execute` or functions are not handed over. `/execute run ban` still
+  reaches SoulBans, `/execute run minecraft:ban` and `minecraft:kick` do not. A moderator with
+  `minecraft.command.execute` and `minecraft.command.kick` or `.ban` can therefore get past
+  protected players: **do not give moderators these rights together**.
 
 ## The server's ban list
 
@@ -150,8 +190,8 @@ Without `soulbans.unlimited` nobody lifts a ban, chat ban or timeout that was gi
 than `moderator-max-duration`. Warnings can be taken back with `soulbans.unwarn` however long they
 count. Nobody lifts their own punishment without `soulbans.admin`.
 
-In the menu, the list of banned players needs `soulbans.banlist`, the list of silenced players and
-the records shown on a player's head need `soulbans.history`.
+In the menu and on the web page, the list of banned players needs `soulbans.banlist`, the list of
+silenced players and the records of a player need `soulbans.history`.
 
 ## Placeholders
 

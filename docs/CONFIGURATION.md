@@ -3,6 +3,11 @@
 Both `config.toml` and `lang/` are in `plugins/soulbans/` and are written on the first start.
 Apply changes with `/soulbans reload`.
 
+With [Soul2Web](https://github.com/megapanelcloud/soul2web) the settings can also be changed in
+the browser, by the console and by players with `soulbans.admin` who are in the game. A save
+writes only the values of the form into `config.toml`, keeps its comments and reads it in at once.
+`config-version` and the texts are not in the form.
+
 A wrong value never stops the plugin, since bans have to hold: it is named in the log and the
 default is used. A `config.toml` that cannot be read at all keeps the settings in force on reload,
 and the defaults (without warning steps) on start.
