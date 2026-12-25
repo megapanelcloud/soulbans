@@ -44,6 +44,13 @@ pub fn gate(
     Ok(Some(user))
 }
 
+/// Whether a request says that its body is JSON. A form of another site cannot say so.
+pub fn is_json(content_type: Option<&str>) -> bool {
+    content_type
+        .and_then(|header| header.split(';').next())
+        .is_some_and(|media| media.trim().eq_ignore_ascii_case("application/json"))
+}
+
 pub fn kind(word: &str) -> Option<Kind> {
     KINDS.into_iter().find(|k| k.word() == word)
 }
@@ -149,5 +156,20 @@ mod tests {
         assert_eq!((entries, shown, pages), (&all[PAGE..], 2, 2));
         let (entries, shown, pages) = page::<usize>(&[], 0);
         assert!(entries.is_empty() && shown == 1 && pages == 1);
+    }
+
+    #[test]
+    fn only_json_is_taken_as_a_change() {
+        assert!(is_json(Some("application/json")));
+        assert!(is_json(Some("Application/JSON; charset=utf-8")));
+        for other in [
+            "text/plain",
+            "application/x-www-form-urlencoded",
+            "application/jsonx",
+            "",
+        ] {
+            assert!(!is_json(Some(other)), "{other}");
+        }
+        assert!(!is_json(None));
     }
 }

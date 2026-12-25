@@ -21,10 +21,13 @@ fn staff(moderator: Option<u128>) -> Vec<Option<Uuid>> {
         .collect()
 }
 
-pub fn punished(core: &Core, p: &Punishment) {
+/// `quiet`: the console, whose lines are the server log, is not told: the caller writes its own
+/// line, without the reason.
+pub fn punished(core: &Core, p: &Punishment, quiet: bool) {
     let key = format!("notify.{}", p.kind.word());
     let count = core.book().warnings(p.target, now()).to_string();
-    for reader in staff(p.by.id) {
+    let readers = staff(p.by.id).into_iter();
+    for reader in readers.filter(|reader| !(quiet && reader.is_none())) {
         let moderator = core.moderator(reader, p.by.id, &p.by.name);
         let length = core.length(reader, p);
         let reason = core.reason_or_none(reader, &p.reason);

@@ -155,6 +155,7 @@ fn punish(core: &Arc<Core>, ctx: &Ctx<'_>, viewer: Uuid, draft: Draft) -> Result
         kind: draft.kind,
         length: draft.length,
         reason: draft.reason,
+        agent: false,
     };
     if let Err(why) = actions::punish(core, &by, &request) {
         core.refuse(Some(viewer), why, &back.name);

@@ -1,6 +1,7 @@
 //! Changing single settings in the text of `config.toml`. What did not change stays as it is:
 //! comments, entries of lists, warning steps with the keys somebody added, line ends.
 
+mod ends;
 mod list;
 mod steps;
 
@@ -10,15 +11,19 @@ use super::edit::Setting;
 
 pub use steps::set_steps;
 
-/// Runs `edit` on the text with `\n` line ends and gives the result those of the file.
+/// The byte order mark some editors put in front of a file.
+const BOM: &str = "\u{feff}";
+
+/// Runs `edit` on the text without a byte order mark and with `\n` line ends, and gives the
+/// result those of the file, line by line.
 pub fn keeping_line_ends(
     text: &str,
     edit: impl FnOnce(&str) -> Result<String, String>,
 ) -> Result<String, String> {
-    if !text.contains("\r\n") {
-        return edit(text);
-    }
-    Ok(edit(&text.replace("\r\n", "\n"))?.replace('\n', "\r\n"))
+    let body = text.strip_prefix(BOM).unwrap_or(text);
+    let new = edit(&body.replace("\r\n", "\n"))?;
+    let mark = if body.len() < text.len() { BOM } else { "" };
+    Ok(format!("{mark}{}", ends::restore(body, &new)))
 }
 
 /// The file with a value of `key` (`menu.bans` is `bans` of `[menu]`) set.

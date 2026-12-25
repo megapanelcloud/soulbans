@@ -118,7 +118,12 @@ pub fn find(this: &SoulBans, visitor: Visitor, request: &Request) -> Response {
     }
     let target = match known(&this.core, &name) {
         Some(target) => target,
-        None => match lookup::account(this, visitor.who.map_or(0, Uuid::to_u128), &name) {
+        None => match lookup::account(
+            &this.core,
+            &this.web.lookups(),
+            visitor.who.map_or(0, Uuid::to_u128),
+            &name,
+        ) {
             Ok(target) => target,
             Err(Failed::Unknown) => return refused(404, "unknown"),
             Err(Failed::Busy) => return refused(429, "wait"),

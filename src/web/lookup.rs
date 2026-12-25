@@ -10,10 +10,9 @@ use std::time::{Duration, Instant};
 
 use soulshale_plugin::{ErrorCode, warn};
 
-use crate::SoulBans;
 use crate::actions::Target;
 use crate::commands::looked_up;
-use crate::core::lock;
+use crate::core::{Core, lock};
 use crate::logic::lookups::Lookups;
 
 /// Longest wait. The server gives the service five seconds, Soul2Web a request ten.
@@ -41,11 +40,16 @@ impl Drop for Running {
 }
 
 /// Asks the account service for `name` on behalf of `user` (the console is 0).
-pub fn account(this: &SoulBans, user: u128, name: &str) -> Result<Target, Failed> {
-    if !lock(&this.web.lookups).start(user, Instant::now()) {
+pub fn account(
+    core: &Core,
+    lookups: &Arc<Mutex<Lookups>>,
+    user: u128,
+    name: &str,
+) -> Result<Target, Failed> {
+    if !lock(lookups).start(user, Instant::now()) {
         return Err(Failed::Busy);
     }
-    let running = Running(Arc::clone(&this.web.lookups), user);
+    let running = Running(Arc::clone(lookups), user);
     let (send, receive) = mpsc::channel();
     let asked = name.to_owned();
     let spawned = thread::Builder::new()
@@ -77,8 +81,7 @@ pub fn account(this: &SoulBans, user: u128, name: &str) -> Result<Target, Failed
                 });
             }
             Err(RecvTimeoutError::Timeout)
-                if asked_at.elapsed() < DEADLINE && !this.core.stopping.load(Ordering::Acquire) => {
-            }
+                if asked_at.elapsed() < DEADLINE && !core.stopping.load(Ordering::Acquire) => {}
             Err(_) => {
                 warn!("the account of {name} cannot be looked up: no answer in time");
                 return Err(Failed::NoAnswer);

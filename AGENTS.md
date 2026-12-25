@@ -15,7 +15,8 @@ with examples.
 - Test: `cargo test` for the logic; on a local server with
   [soulshale-bots](https://github.com/hthoene/soulshale-bots), with players in two worlds,
   soulshale-placeholders and a permission for a moderator who is no operator; the web page also with
-  [Soul2Web](https://github.com/megapanelcloud/soul2web) in a browser, and once without it
+  [Soul2Web](https://github.com/megapanelcloud/soul2web) in a browser, and once without it; the functions for agents with
+  [SoulMCP](https://github.com/hthoene/SoulMCP), also with a key that may only look, and its log
 - Licences: after every change of `Cargo.lock` or `rust-toolchain.toml` run
   `scripts/third-party-licenses.py` (Python 3) and commit `THIRD_PARTY_LICENSES`;
   `scripts/package.sh` packs it.
@@ -35,6 +36,7 @@ with examples.
 | `src/placeholders.rs` | The placeholder API |
 | `src/feedback.rs` | Sounds and titles |
 | `src/web/` | The page in Soul2Web: routes and the settings form |
+| `src/tools.rs`, `src/tools/` | The functions for AI agents (`soulbans:tools`): the calls; their table is in `src/logic/tools.rs` |
 | `web/` | The files of that page |
 | `lang/` | Texts per language; English is always there |
 | `lang/earlier/` | Texts earlier releases shipped, so that unchanged files follow |

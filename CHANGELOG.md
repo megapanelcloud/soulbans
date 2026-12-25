@@ -2,6 +2,18 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.4.0
+
+- **Functions for AI agents** with [SoulMCP](https://github.com/hthoene/SoulMCP), which is
+  optional: read the bans, who is silenced and a player's history; ban, kick, timeout, chat ban,
+  warn and lift. Every change is `danger`, so SoulMCP asks a person by default; protected players
+  stay protected, and reasons of these changes stay out of the server log.
+- Changes of the web page are only taken as JSON.
+- Saving the settings in the browser keeps a byte order mark and the line ends of each line, also
+  in a file that mixes both kinds.
+- A punishment or lift that arrives while SoulBans stops is refused instead of being written
+  after a reload has read the records.
+
 ## 0.3.0
 
 Needs Soulshale `v0.1.0-beta.39+mc26.4.1` or newer. In the game SoulBans works as in 0.2.0.

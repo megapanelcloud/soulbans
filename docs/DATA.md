@@ -9,6 +9,8 @@ Putting back an older copy sets everything to its state: later mutes are gone an
 since count again.
 
 It contains account IDs, player names, moderator names, reasons and times. No IP addresses.
+The moderator of a punishment given [by an AI agent](CONFIGURATION.md#functions-for-ai-agents) is
+the plugin that called, such as `soulmcp`.
 
 `data/protection.jsonl` has a line with an account ID and yes or no: whether the player had
 `soulbans.exempt` when last seen. `data/last-id`, written when a history is deleted, holds the

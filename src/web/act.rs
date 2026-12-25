@@ -68,6 +68,7 @@ pub fn punish(this: &SoulBans, visitor: Visitor, request: &Request) -> Response 
         kind,
         length,
         reason: actions::clean_reason(reason),
+        agent: false,
     };
     match actions::punish(&this.core, &by, &request) {
         Ok(_) => yes(),

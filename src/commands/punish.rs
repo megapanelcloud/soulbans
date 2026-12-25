@@ -60,6 +60,7 @@ fn run(this: &SoulBans, inv: &Invocation<'_>, kind: Kind) -> Result<i32> {
             kind,
             length,
             reason,
+            agent: false,
         };
         let by = actions::actor(who);
         if let Err(why) = actions::punish(core, &by, &request) {

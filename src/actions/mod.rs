@@ -47,6 +47,8 @@ pub enum Refusal {
     Offline,
     /// Seconds until the player may be warned again.
     TooSoon(u64),
+    /// The plugin is stopping: nothing is recorded any more.
+    Stopping,
 }
 
 /// The node of the right to punish this way; `un` in front lifts it.
@@ -132,6 +134,7 @@ impl Refusal {
             Refusal::Nothing => ("error.nothing", None),
             Refusal::Offline => ("error.offline", None),
             Refusal::TooSoon(left) => ("error.too-soon", Some(Value::Time("left", left))),
+            Refusal::Stopping => ("error.failed", None),
         }
     }
 }

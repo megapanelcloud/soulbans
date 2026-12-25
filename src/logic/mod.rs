@@ -16,5 +16,6 @@ pub mod rewrite;
 pub mod rules;
 pub mod template;
 pub mod time;
+pub mod tools;
 pub mod vanilla;
 pub mod web;

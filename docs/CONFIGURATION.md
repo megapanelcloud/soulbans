@@ -93,6 +93,53 @@ A step counts as the same one if it has the same number of warnings, otherwise t
 punishment, otherwise the same place in the list. An edited list entry keeps the comments of its
 place.
 
+## Functions for AI agents
+
+SoulBans offers functions as `soulbans:tools` (version 1.2 of
+[SoulKit's agreement](https://github.com/hthoene/SoulKit/blob/main/docs/tools.md)).
+[SoulMCP](https://github.com/hthoene/SoulMCP) passes them to AI agents under names such as
+`soulbans_ban`. SoulBans does not need it: without a reader nothing happens.
+
+| Function | Takes | Answers |
+|---|---|---|
+| `bans`, `silenced` | `from`, `limit` | `entries`, `total`, `next` |
+| `history` | `player`, `from`, `limit` | `entries`, `total`, `next`, `warnings` (those that count) |
+| `ban`, `mute` | `player`, `duration`, `reason` | `player`, `uuid`, `id`, `kind`, `until` |
+| `timeout` | `player`, `duration` (required), `reason` | as `ban` |
+| `kick`, `warn` | `player`, `reason` | as `ban` |
+| `unban`, `untimeout`, `unmute` | `player` | `player`, `uuid`, `lifted` (the numbers) |
+| `unwarn` | `player`, `id` (else the latest) | as `unban` |
+
+An entry holds `id`, `kind`, `player`, `uuid`, `reason`, `by`, `at`, `until`, `state` (`active`,
+`ended`, `lifted`, `done`) and `lifted_by`. Times are in UTC.
+
+- **Rights.** Give a SoulMCP key the functions it may use, for example
+  `/soulmcp key allow helper soulbans.history`; a `full` key has all of them. `bans`, `silenced`
+  and `history` are private: SoulMCP also asks for its right `soulmcp.see.private`, which shows
+  more than these (addresses and private messages of players).
+- **Restricted.** No function is open: a WebAssembly plugin needs the server owner's approval to
+  call one.
+- **Later answers.** `ban`, `kick`, `timeout`, `mute` and `warn` answer later: another plugin
+  calls them with `call_later`. SoulMCP does that by itself.
+- **As a moderator.** The records name the calling plugin, for example `soulmcp`; so does a ban
+  screen. Any length can be given, as from the console, and timeouts keep their longest length.
+  Unlike the console, a call cannot punish a player with `soulbans.exempt`, and it waits
+  `warning-interval` between two warnings of one player. Warning steps apply.
+- `player` is a name in full or a UUID. A name the server never saw is asked of the account
+  service for `ban`, `mute`, `timeout` and `warn`: one at a time, three seconds apart and at most
+  eight a minute. `duration` is written
+  as in the commands; `reason` is one line of at most 200 characters.
+- A list holds at most 100 entries and fewer when reasons are long, as SoulMCP passes on at most
+  20 kB. Go on with `from` set to `next`.
+- A call that asks for a preview, or with `_by.player`, `_by.area` or `_by.blocks`, is refused.
+- **Log.** A change gets a line in the server log with the calling plugin, the agent's name, the
+  function and the player, but no reason: keys with few rights may read that log. The staff in
+  the game are told as for any punishment, the console only through that line. A warning step a
+  call sets off is SoulBans' own punishment and is logged as always. SoulMCP writes its own lines about what it
+  asked a person, inputs included, and the server may log what it says to a kicked player.
+  Punishments given by moderators in the game, the console or the web page are logged with their
+  reason, as before.
+
 ## Texts
 
 `lang/<locale>.json` holds every text in

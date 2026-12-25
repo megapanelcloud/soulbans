@@ -1,6 +1,7 @@
 //! Ban, kick, timeout, chat ban and warning.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use soulshale_plugin::{Player, Uuid, warn};
 
@@ -20,6 +21,10 @@ pub struct Request {
     /// None: none given. Kicks and warnings take none.
     pub length: Option<Length>,
     pub reason: String,
+    /// An agent asks, through `soulbans:tools`: every right of the console, but protection and
+    /// the pause between warnings apply, and the reason stays out of the server log. A warning
+    /// step it sets off is SoulBans' own punishment.
+    pub agent: bool,
 }
 
 /// The length a request ends up with, when the moderator may give it.
@@ -58,8 +63,8 @@ pub fn punish(core: &Arc<Core>, by: &Actor, request: &Request) -> Result<Punishm
     }
     // The console is the server's owner: nothing protects from it.
     let protection = match who {
-        Some(_) => protection::check(core, target),
-        None => Protection::Free,
+        None if !request.agent => Protection::Free,
+        _ => protection::check(core, target),
     };
     if protection == Protection::Protected {
         return Err(Refusal::Exempt);
@@ -73,15 +78,14 @@ pub fn punish(core: &Arc<Core>, by: &Actor, request: &Request) -> Result<Punishm
 }
 
 /// Seconds until a moderator may warn this player again.
-fn warning_wait(core: &Core, by: &Actor, book: &Book, target: u128, at: u64) -> Option<u64> {
+fn warning_wait(core: &Core, waits: bool, book: &Book, target: u128, at: u64) -> Option<u64> {
     let interval = core.settings().warning_interval?;
     let warnings = book.history(target).iter();
     let last = warnings
         .filter(|p| p.kind == Kind::Warning)
         .map(|p| p.at)
         .max();
-    // The console is the server's owner here, too.
-    by.id.and(rules::wait_left(last, at, interval))
+    rules::wait_left(last, at, interval).filter(|_| waits)
 }
 
 /// Records a punishment that is allowed and carries it out.
@@ -101,9 +105,14 @@ fn apply(
     let locale = core.locale(target.to_u128());
     let at = now();
     let punishment = core.change(|change| {
+        if core.stopping.load(Ordering::Acquire) {
+            return Err(Refusal::Stopping);
+        }
         // Checked and recorded in one step: two moderators cannot both be first.
+        // The console is the server's owner here, too.
+        let waits = by.id.is_some() || request.agent;
         if kind == Kind::Warning
-            && let Some(left) = warning_wait(core, by, &change.book, target.to_u128(), at)
+            && let Some(left) = warning_wait(core, waits, &change.book, target.to_u128(), at)
         {
             return Err(Refusal::TooSoon(left));
         }
@@ -144,7 +153,7 @@ fn apply(
             kind.word()
         );
     }
-    notify::punished(core, &punishment);
+    notify::punished(core, &punishment, request.agent);
     if kind == Kind::Ban {
         crate::vanilla::sync_soon(core);
     }
@@ -213,6 +222,7 @@ fn escalate(core: &Arc<Core>, target: &Target) {
         kind,
         length: Some(step.length),
         reason: pattern.replace("{count}", &count.to_string()),
+        agent: false,
     };
     let by = Actor {
         id: None,

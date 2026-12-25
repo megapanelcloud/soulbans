@@ -14,6 +14,7 @@ mod placeholders;
 mod protection;
 mod storage;
 mod texts;
+mod tools;
 mod vanilla;
 mod web;
 
@@ -51,6 +52,7 @@ impl ConcurrentPlugin for SoulBans {
         events::register(load)?;
         placeholders::register(&core)?;
         web::register(load)?;
+        tools::register(load)?;
         Ok(SoulBans {
             core,
             web: web::State::default(),
@@ -79,6 +81,9 @@ impl ConcurrentPlugin for SoulBans {
     fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
         // A pass under way ends: the server waits for it before it exits.
         self.core.stopping.store(true, Ordering::Release);
+        // A change under way ends first and is written below; no later one is taken, so that
+        // a reloaded SoulBans finds every record in the file.
+        drop(self.core.book());
         menus::close_all(&self.core, ctx);
         vanilla::finish(&self.core);
         self.core.staff.write();

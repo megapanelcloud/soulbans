@@ -250,3 +250,43 @@ fn windows_line_ends_stay() {
     );
     assert!(text.contains("# Enough is enough.\r\n"), "{text:?}");
 }
+
+#[test]
+fn a_byte_order_mark_and_mixed_line_ends_stay() {
+    let text = "\u{feff}a = 1\r\nb = 2\nc = 3\r\n";
+    let saved = keeping_line_ends(text, |plain| {
+        assert_eq!(plain, "a = 1\nb = 2\nc = 3\n");
+        set(plain, "a", &Setting::Text("x".to_owned()))
+    })
+    .unwrap();
+    assert_eq!(saved, "\u{feff}a = \"x\"\r\nb = 2\nc = 3\r\n");
+    assert!(config::read(&saved).is_ok());
+}
+
+#[test]
+fn tables_below_two_steps_stay_when_one_goes_and_the_order_changes() {
+    let steps = "[[escalation]]\nwarnings = 3\naction = \"timeout\"\nduration = \"1h\"\n\n\
+                 [escalation.a]\nk = 1\n\n[[escalation]]\nwarnings = 5\naction = \"ban\"\n\
+                 duration = \"1d\"\n\n[escalation.b]\nk = 2\n\n[menu]\nbans = [\"1d\"]\n";
+    let three = step(3, Escalation::Timeout, "1h");
+    let five = step(5, Escalation::Ban, "1d");
+    for new in [
+        vec![five.clone(), three.clone()],
+        vec![five.clone()],
+        vec![three.clone(), step(4, Escalation::Kick, ""), five.clone()],
+    ] {
+        let saved = set_steps(steps, &new).unwrap();
+        let read: toml::Table = toml::from_str(&saved).unwrap();
+        let blocks = read["escalation"].as_array().unwrap();
+        assert_eq!(blocks.len(), new.len(), "{saved}");
+        for block in blocks {
+            let warnings = block["warnings"].as_integer().unwrap();
+            let own = |name| block.get(name).is_some();
+            assert_eq!(
+                (own("a"), own("b")),
+                (warnings == 3, warnings == 5),
+                "{saved}"
+            );
+        }
+    }
+}

@@ -6,7 +6,7 @@ mod act;
 mod check;
 mod form;
 mod lists;
-mod lookup;
+pub mod lookup;
 mod person;
 mod settings;
 
@@ -20,7 +20,7 @@ use soulshale_plugin::{Concurrent, Ctx, Load, OfflinePlayer, Result, Uuid};
 use crate::SoulBans;
 use crate::actions;
 use crate::logic::lookups::Lookups;
-use crate::logic::web::{Denied, gate};
+use crate::logic::web::{Denied, gate, is_json};
 
 /// The right of `/punish`: who has it may open the page.
 const RIGHT: &str = "soulbans.menu";
@@ -35,6 +35,13 @@ pub struct State {
     lookups: Arc<Mutex<Lookups>>,
     /// Held while `config.toml` is read, changed and written.
     editing: Mutex<()>,
+}
+
+impl State {
+    /// The count of name lookups, for one that runs on a thread of its own.
+    pub fn lookups(&self) -> Arc<Mutex<Lookups>> {
+        Arc::clone(&self.lookups)
+    }
 }
 
 /// Who asks.
@@ -89,6 +96,9 @@ fn route(this: &SoulBans, _: &Ctx<'_>, request: &Request) -> Result<Response> {
         ("GET", "/api/list") => lists::list(this, visitor, request)?,
         ("GET", "/api/find") => lists::find(this, visitor, request),
         ("GET", "/api/player") => person::detail(this, visitor, request),
+        ("POST", "/api/punish" | "/api/lift") if !is_json(request.header("content-type")) => {
+            refused(415, "request")
+        }
         ("POST", "/api/punish") => act::punish(this, visitor, request),
         ("POST", "/api/lift") => act::lift(this, visitor, request),
         _ => Response::not_found(),

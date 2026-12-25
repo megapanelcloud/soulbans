@@ -1,6 +1,7 @@
 //! Ending a punishment early.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use soulshale_plugin::{OfflinePlayer, warn};
 
@@ -39,6 +40,9 @@ pub fn lift(
         lock(&core.pardons).begin(uuid);
     }
     let lifted = core.change(|change| {
+        if core.stopping.load(Ordering::Acquire) {
+            return Err(Refusal::Stopping);
+        }
         let mut active = change.book.all_active(uuid, kind, at);
         active.retain(|p| id.is_none_or(|id| p.id == id));
         if kind == Kind::Warning {

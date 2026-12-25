@@ -36,6 +36,7 @@ moderators. A native plugin, written from scratch for Soulshale.
 - **Records that survive** restarts and crashes. If they are ever damaged, the server does not
   silently let banned players back in.
 - **Placeholders** for other plugins.
+- **Functions for AI agents** with [SoulMCP](#ai-agents).
 
 No IP bans and no stored IP addresses.
 
@@ -222,6 +223,23 @@ reasons or moderator names. SoulBans runs without it.
 | `%soulbans_warnings%` | `2` | Warnings in force |
 | `%soulbans_punishments%` | `9` | Entries in the history |
 | `%soulbans_active_bans%` | `2` | Bans in force on the server |
+
+## AI agents
+
+With [SoulMCP](https://github.com/hthoene/SoulMCP) installed, an AI agent can use these
+functions of SoulBans, within the rights its key has. Without it nothing changes.
+
+| Function | Does | Class |
+|---|---|---|
+| `bans` | The bans in force, as `/banlist` | read, private |
+| `silenced` | Who is under a chat ban or timeout | read, private |
+| `history` | Everything recorded about one player, as `/history` | read, private |
+| `ban`, `kick`, `timeout`, `mute`, `warn` | Punishes, as the command of that name | danger |
+| `unban`, `untimeout`, `unmute`, `unwarn` | Lifts, as the command of that name | danger |
+
+By default SoulMCP asks a person before a `danger` function runs. Players with `soulbans.exempt`
+cannot be punished this way, and a history cannot be deleted.
+[Rights, answers and the log](docs/CONFIGURATION.md#functions-for-ai-agents).
 
 ## Configuration
 
