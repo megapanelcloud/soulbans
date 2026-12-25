@@ -165,7 +165,9 @@ fn put(ban: &Punishment) {
     }
 }
 
-/// Puts a ban on the server's list, over an older entry of the player.
+/// Puts a ban on the server's list, over an older entry of the player. The SDK's own `ban` takes
+/// the name the server knows, which is none for a player it never saw.
+#[expect(unsafe_code)]
 fn copy(ban: &Punishment) -> Result<()> {
     let reason = mirror::mark(ban);
     let entry = AccessEntry {
@@ -175,7 +177,8 @@ fn copy(ban: &Punishment) -> Result<()> {
         name: soulshale_plugin::abi::Str::new(&ban.name),
         reason: soulshale_plugin::abi::Str::new(&reason),
     };
-    raw::server::access_set(&entry, true)
+    // SAFETY: every pointer in the record is borrowed for the call.
+    unsafe { raw::server::access_set(&entry, true) }
 }
 
 fn pardon(uuid: u128) {

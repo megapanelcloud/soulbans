@@ -4,30 +4,28 @@
 use serde::Deserialize;
 
 use crate::logic::duration::{self, Length};
+use crate::logic::edit::{MAX_CHOICES, StepText};
 use crate::logic::rules::{Escalation, Step};
 
 pub const DEFAULT: &str = include_str!("../config.toml");
 
-/// The most choices a row of the menu shows.
-pub const MAX_CHOICES: usize = 21;
-
 #[derive(Deserialize)]
 #[serde(default, rename_all = "kebab-case")]
-struct File {
+pub struct File {
     config_version: u32,
-    language: String,
-    moderator_max_duration: String,
-    timeout_max: String,
-    warning_expiry: String,
-    warning_interval: String,
-    muted_commands: Vec<String>,
-    muted_signs: bool,
-    muted_books: bool,
-    muted_anvils: bool,
-    sounds: bool,
-    titles: bool,
+    pub language: String,
+    pub moderator_max_duration: String,
+    pub timeout_max: String,
+    pub warning_expiry: String,
+    pub warning_interval: String,
+    pub muted_commands: Vec<String>,
+    pub muted_signs: bool,
+    pub muted_books: bool,
+    pub muted_anvils: bool,
+    pub sounds: bool,
+    pub titles: bool,
     escalation: Vec<StepFile>,
-    menu: MenuFile,
+    pub menu: MenuFile,
 }
 
 impl Default for File {
@@ -75,11 +73,11 @@ struct StepFile {
 
 #[derive(Deserialize)]
 #[serde(default)]
-struct MenuFile {
-    timeouts: Vec<String>,
-    mutes: Vec<String>,
-    bans: Vec<String>,
-    reasons: Vec<String>,
+pub struct MenuFile {
+    pub timeouts: Vec<String>,
+    pub mutes: Vec<String>,
+    pub bans: Vec<String>,
+    pub reasons: Vec<String>,
 }
 
 impl Default for MenuFile {
@@ -124,10 +122,27 @@ impl Default for Settings {
     }
 }
 
+impl File {
+    /// The warning steps as written.
+    pub fn steps(&self) -> Vec<StepText> {
+        let step = |s: &StepFile| StepText {
+            warnings: s.warnings,
+            action: s.action,
+            duration: s.duration.clone(),
+        };
+        self.escalation.iter().map(step).collect()
+    }
+}
+
+/// The values of a file text as written, with the defaults for what is missing.
+pub fn file(text: &str) -> Result<File, String> {
+    toml::from_str(text).map_err(|e| e.to_string())
+}
+
 /// The settings of a file text and what is wrong with single values. `Err` when the text is
 /// not readable at all.
 pub fn read(text: &str) -> Result<(Settings, Vec<String>), String> {
-    Ok(build(toml::from_str(text).map_err(|e| e.to_string())?))
+    Ok(build(file(text)?))
 }
 
 fn build(file: File) -> (Settings, Vec<String>) {

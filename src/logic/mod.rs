@@ -2,6 +2,7 @@
 
 pub mod book;
 pub mod duration;
+pub mod edit;
 pub mod forget;
 pub mod journal;
 pub mod mirror;
@@ -14,3 +15,4 @@ pub mod rules;
 pub mod template;
 pub mod time;
 pub mod vanilla;
+pub mod web;

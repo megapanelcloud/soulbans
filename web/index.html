@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="../../ui/icon.png">
+  <title>SoulBans · Soul2Web</title>
+  <link rel="stylesheet" href="../../ui/plugin.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="bar">
+    <a href="../../">← Soul2Web</a>
+    <strong>SoulBans</strong>
+    <span id="me" class="muted"></span>
+  </header>
+  <main>
+    <section id="notice" class="card notice" hidden></section>
+    <div id="list-view" hidden>
+      <nav id="tabs" class="tabs"></nav>
+      <form id="search" class="search" autocomplete="off">
+        <input id="q" type="search" maxlength="48">
+        <button id="find"></button>
+      </form>
+      <ul id="players" class="players"></ul>
+      <div id="pager" class="pager"></div>
+    </div>
+    <div id="player-view" hidden>
+      <p><a id="back" href="#"></a></p>
+      <section id="person" class="card person"></section>
+      <section id="punish" class="card"></section>
+      <section id="history" class="card"></section>
+    </div>
+  </main>
+  <dialog id="dialog"></dialog>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="texts.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

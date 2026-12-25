@@ -21,13 +21,7 @@ use crate::logic::duration::Length;
 /// The slots of a menu.
 pub const SIZE: u32 = 54;
 
-/// Which players the first screen lists.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Filter {
-    Online,
-    Banned,
-    Silenced,
-}
+pub use crate::actions::Filter;
 
 /// A punishment being put together.
 #[derive(Clone, Debug)]

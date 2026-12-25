@@ -42,7 +42,7 @@ const RIGHTS: [&str; 16] = [
 ];
 
 /// Longest player name looked up.
-const MAX_NAME: usize = 48;
+pub const MAX_NAME: usize = 48;
 
 pub fn register(load: &mut Load<SoulBans, Concurrent>) -> Result<()> {
     for right in RIGHTS {
@@ -80,7 +80,7 @@ pub fn player_argument() -> Node {
 }
 
 /// A player this server knows by name: online, joined before, or punished.
-fn known(core: &Core, name: &str) -> Option<Target> {
+pub fn known(core: &Core, name: &str) -> Option<Target> {
     if let Ok(player) = Player::find(name)
         && let Ok(name) = player.name()
     {
@@ -98,7 +98,7 @@ fn known(core: &Core, name: &str) -> Option<Target> {
 }
 
 /// The account of a name the server never saw. Waits for the account service.
-fn looked_up(name: &str) -> Option<Target> {
+pub fn looked_up(name: &str) -> Option<Target> {
     #[derive(serde::Deserialize)]
     struct Profile {
         id: String,

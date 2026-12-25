@@ -107,29 +107,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "soul2web-api"
+version = "0.1.1"
+source = "git+https://github.com/megapanelcloud/soul2web?tag=v0.1.1#b2fa8e662dcc8114c6253b7d9e82ca5cc6b57d93"
+dependencies = [
+ "soulshale-plugin",
+]
+
+[[package]]
 name = "soulbans"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
+ "soul2web-api",
  "soulshale-plugin",
  "toml",
+ "toml_edit",
 ]
 
 [[package]]
 name = "soulshale-abi"
-version = "0.1.0-beta.37"
-source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.37%2Bmc26.4.1#00a313a416aa18d40f03d2a37bdf4c0bc885a3bd"
+version = "0.1.0-beta.39"
+source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.39%2Bmc26.4.1#7afe047eb17fe6fc0657e24a7785d0de122b76e0"
 
 [[package]]
 name = "soulshale-keys"
 version = "1.0.0"
-source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.37%2Bmc26.4.1#00a313a416aa18d40f03d2a37bdf4c0bc885a3bd"
+source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.39%2Bmc26.4.1#7afe047eb17fe6fc0657e24a7785d0de122b76e0"
 
 [[package]]
 name = "soulshale-plugin"
-version = "1.0.1"
-source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.37%2Bmc26.4.1#00a313a416aa18d40f03d2a37bdf4c0bc885a3bd"
+version = "2.0.0"
+source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.39%2Bmc26.4.1#7afe047eb17fe6fc0657e24a7785d0de122b76e0"
 dependencies = [
  "soulshale-abi",
  "soulshale-keys",
@@ -171,6 +181,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "toml_edit"
+version = "0.25.22+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b9e2f174230a9e221833335599d494f42b5888d57ba05bad4ea1eea52708a79"
+dependencies = [
+ "indexmap",
+ "toml_datetime",
+ "toml_parser",
+ "toml_writer",
+ "winnow",
+]
+
+[[package]]
 name = "toml_parser"
 version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -196,6 +219,9 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "zmij"

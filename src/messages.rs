@@ -81,7 +81,11 @@ impl Core {
     /// The text without markup, for places that take plain words (another text's slot).
     pub fn word(&self, reader: Option<Uuid>, key: &str) -> String {
         let locale = reader.and_then(|r| self.locale(r.to_u128()));
-        self.texts().get(locale.as_deref(), key).to_owned()
+        self.word_in(locale.as_deref(), key)
+    }
+
+    pub fn word_in(&self, locale: Option<&str>, key: &str) -> String {
+        self.texts().get(locale, key).to_owned()
     }
 
     /// Sends a chat line with the plugin's prefix to a player or, plain, to the console.
@@ -96,7 +100,7 @@ impl Core {
         self.span_in(locale.as_deref(), seconds)
     }
 
-    fn span_in(&self, locale: Option<&str>, seconds: u64) -> String {
+    pub fn span_in(&self, locale: Option<&str>, seconds: u64) -> String {
         let texts = self.texts();
         let mut parts = duration::parts(seconds);
         if parts.is_empty() {
@@ -144,8 +148,13 @@ impl Core {
     }
 
     pub fn reason_or_none(&self, reader: Option<Uuid>, reason: &str) -> String {
+        let locale = reader.and_then(|r| self.locale(r.to_u128()));
+        self.reason_or_none_in(locale.as_deref(), reason)
+    }
+
+    pub fn reason_or_none_in(&self, locale: Option<&str>, reason: &str) -> String {
         if reason.is_empty() {
-            self.word(reader, "reason.none")
+            self.word_in(locale, "reason.none")
         } else {
             reason.to_owned()
         }
@@ -153,19 +162,29 @@ impl Core {
 
     /// `permanent`, or how long a punishment was given for.
     pub fn length(&self, reader: Option<Uuid>, punishment: &Punishment) -> String {
+        let locale = reader.and_then(|r| self.locale(r.to_u128()));
+        self.length_in(locale.as_deref(), punishment)
+    }
+
+    pub fn length_in(&self, locale: Option<&str>, punishment: &Punishment) -> String {
         match punishment.until {
             Some(until) => {
                 let seconds = until.saturating_sub(punishment.at).div_ceil(1000);
-                self.span(reader, seconds)
+                self.span_in(locale, seconds)
             }
-            None => self.word(reader, "length.permanent"),
+            None => self.word_in(locale, "length.permanent"),
         }
     }
 
     /// The moderator of a punishment as the reader calls them.
     pub fn moderator(&self, reader: Option<Uuid>, id: Option<u128>, name: &str) -> String {
+        let locale = reader.and_then(|r| self.locale(r.to_u128()));
+        self.moderator_in(locale.as_deref(), id, name)
+    }
+
+    pub fn moderator_in(&self, locale: Option<&str>, id: Option<u128>, name: &str) -> String {
         if id.is_none() && name == crate::actions::CONSOLE {
-            self.word(reader, "console")
+            self.word_in(locale, "console")
         } else {
             name.to_owned()
         }
@@ -173,23 +192,28 @@ impl Core {
 
     /// `3d 4h left`, `ended`, `lifted by Alex` and so on.
     pub fn state(&self, reader: Option<Uuid>, p: &Punishment) -> String {
+        let locale = reader.and_then(|r| self.locale(r.to_u128()));
+        self.state_in(locale.as_deref(), p)
+    }
+
+    pub fn state_in(&self, locale: Option<&str>, p: &Punishment) -> String {
         if let Some(lift) = &p.lifted {
-            let by = self.moderator(reader, lift.by.id, &lift.by.name);
-            let pattern = self.word(reader, "state.lifted");
+            let by = self.moderator_in(locale, lift.by.id, &lift.by.name);
+            let pattern = self.word_in(locale, "state.lifted");
             return pattern.replace("{moderator}", &by);
         }
         if p.kind == crate::logic::book::Kind::Kick {
-            return self.word(reader, "state.done");
+            return self.word_in(locale, "state.done");
         }
         if !p.is_active(now()) {
-            return self.word(reader, "state.ended");
+            return self.word_in(locale, "state.ended");
         }
         match p.seconds_left(now()) {
             Some(left) => {
-                let pattern = self.word(reader, "state.active");
-                pattern.replace("{left}", &self.span(reader, left))
+                let pattern = self.word_in(locale, "state.active");
+                pattern.replace("{left}", &self.span_in(locale, left))
             }
-            None => self.word(reader, "state.permanent"),
+            None => self.word_in(locale, "state.permanent"),
         }
     }
 

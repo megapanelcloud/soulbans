@@ -4,8 +4,8 @@ use soulshale_plugin::Result;
 
 use super::draw::{CANCEL, CONFIRM, Canvas, INFO, Icon, SUBJECT};
 use super::{Button, Draft, Filter, Screen, players};
+use crate::actions::view::{self, Locked};
 use crate::actions::{self, Target};
-use crate::core::now;
 use crate::logic::book::Kind;
 use crate::logic::duration::Length;
 use crate::logic::template::escape;
@@ -63,20 +63,14 @@ fn start(who: &Target, kind: Kind) -> Screen {
     }
 }
 
-/// Why a punishment cannot be given now, where the reader may know it. The action itself
-/// refuses all the same.
+/// The text that says why a punishment cannot be given now.
 fn locked(canvas: &Canvas<'_>, who: &Target, kind: Kind, online: bool) -> Option<&'static str> {
-    if canvas.viewer.to_u128() == who.uuid.to_u128() {
-        return Some("menu.locked.self");
-    }
-    if kind == Kind::Kick {
-        return (!online).then_some("menu.locked.offline");
-    }
-    let listed = kind == Kind::Ban && players::may_list(canvas.viewer, Filter::Banned);
-    let told = listed || actions::may(Some(canvas.viewer), "history");
-    let id = who.uuid.to_u128();
-    let in_force = timed(kind) && canvas.core.book().longest(id, kind, now()).is_some();
-    (told && in_force).then_some("menu.locked.already")
+    let why = view::locked(canvas.core, Some(canvas.viewer), who, kind, online)?;
+    Some(match why {
+        Locked::Own => "menu.locked.self",
+        Locked::Offline => "menu.locked.offline",
+        Locked::Already => "menu.locked.already",
+    })
 }
 
 fn punishments(canvas: &mut Canvas<'_>, who: &Target, online: bool) -> Result<()> {
@@ -140,11 +134,10 @@ pub fn player(canvas: &mut Canvas<'_>, who: &Target) -> Result<String> {
 
 /// Buttons for what is in force and the reader may lift.
 fn lifts(canvas: &mut Canvas<'_>, who: &Target) -> Result<()> {
-    let id = who.uuid.to_u128();
+    let allowed = view::lifts(canvas.core, Some(canvas.viewer), who);
     for (slot, kind, _) in PUNISHMENTS {
-        let in_force = canvas.core.book().longest(id, kind, now()).is_some();
-        let right = format!("un{}", actions::node(kind));
-        if in_force && actions::may(Some(canvas.viewer), &right) {
+        if allowed.contains(&kind) {
+            let right = format!("un{}", actions::node(kind));
             let name = canvas.markup(&format!("menu.action.{right}"), &[]);
             let mut icon = Icon::new("minecraft:lime_dye", name);
             icon.lore.push(canvas.markup("menu.about.lift", &[]));
@@ -159,18 +152,15 @@ fn lifts(canvas: &mut Canvas<'_>, who: &Target) -> Result<()> {
 
 /// Says up to when the reader can go, where there is a limit.
 fn limit(canvas: &mut Canvas<'_>, kind: Kind) -> Result<()> {
-    let settings = canvas.core.settings();
-    let own = (!actions::may(Some(canvas.viewer), "unlimited")).then_some(settings.moderator_max);
-    let (max, more) = match kind {
-        Kind::Timeout if own.is_none_or(|own| own >= settings.timeout_max) => {
-            (Some(settings.timeout_max), "menu.limit.timeout")
-        }
-        _ => (own, "menu.limit.more"),
-    };
-    let Some(max) = max else {
+    let Some(limit) = view::limit(canvas.core, Some(canvas.viewer), kind) else {
         return Ok(());
     };
-    let span = canvas.core.span(Some(canvas.viewer), max);
+    let more = if limit.for_anyone {
+        "menu.limit.timeout"
+    } else {
+        "menu.limit.more"
+    };
+    let span = canvas.core.span(Some(canvas.viewer), limit.seconds);
     let name = canvas.markup("menu.limit", &[("max", &span)]);
     let mut icon = Icon::new("minecraft:oak_sign", name);
     icon.lore.push(canvas.markup(more, &[]));

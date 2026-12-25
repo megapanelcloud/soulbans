@@ -1,75 +1,19 @@
 //! The first screen: who.
 
-use soulshale_plugin::{Player, Result, Uuid};
+use soulshale_plugin::{Result, Uuid};
 
 use super::draw::{Canvas, INFO, Icon, LIST, SUBJECT};
 use super::{Button, Filter, Screen};
-use crate::actions::{self, Target};
-use crate::core::now;
-use crate::logic::book::Kind;
-
-/// The players a filter lists, by name.
-fn listed(canvas: &Canvas<'_>, filter: Filter) -> Result<Vec<Target>> {
-    let at = now();
-    let mut all: Vec<Target> = match filter {
-        Filter::Online => Player::online()?
-            .into_iter()
-            .filter_map(|p| {
-                let name = p.name().ok()?;
-                Some(Target {
-                    uuid: p.uuid(),
-                    name,
-                })
-            })
-            .collect(),
-        Filter::Banned | Filter::Silenced if !may_list(canvas.viewer, filter) => Vec::new(),
-        Filter::Banned | Filter::Silenced => {
-            let book = canvas.core.book();
-            let kinds: &[Kind] = if filter == Filter::Banned {
-                &[Kind::Ban]
-            } else {
-                &[Kind::Mute, Kind::Timeout]
-            };
-            book.players()
-                .filter(|&id| kinds.iter().any(|&k| book.longest(id, k, at).is_some()))
-                .map(|id| Target {
-                    uuid: Uuid::from_u128(id),
-                    name: book.name(id).unwrap_or_default().to_owned(),
-                })
-                .collect()
-        }
-    };
-    all.sort_by_key(|t| t.name.to_lowercase());
-    Ok(all)
-}
-
-/// The ban list and who is silenced are records: the menu shows them with the same rights as
-/// the commands.
-pub fn may_list(viewer: Uuid, filter: Filter) -> bool {
-    let right = match filter {
-        Filter::Online => return true,
-        Filter::Banned => "banlist",
-        Filter::Silenced => "history",
-    };
-    actions::may(Some(viewer), right)
-}
+use crate::actions::Target;
+use crate::actions::view::{self, may_list};
 
 /// What a moderator should know about a player at a glance.
 pub fn status(canvas: &Canvas<'_>, player: Uuid) -> Vec<String> {
-    let at = now();
-    let (banned, silence, warnings) = {
-        let book = canvas.core.book();
-        let id = player.to_u128();
-        (
-            book.longest(id, Kind::Ban, at).map(|p| p.seconds_left(at)),
-            book.silence(id, at).map(|p| p.seconds_left(at)),
-            book.warnings(id, at),
-        )
-    };
-    let history = actions::may(Some(canvas.viewer), "history");
-    let banned = banned.filter(|_| history || may_list(canvas.viewer, Filter::Banned));
-    let silence = silence.filter(|_| history);
-    let warnings = if history { warnings } else { 0 };
+    let view::Standing {
+        banned,
+        silenced: silence,
+        warnings,
+    } = view::standing(canvas.core, Some(canvas.viewer), player);
     let mut lines = Vec::new();
     for (left, key) in [
         (banned, "menu.status.banned"),
@@ -115,7 +59,7 @@ fn tabs(canvas: &mut Canvas<'_>, shown: Filter) -> Result<()> {
         ),
     ];
     let viewer = canvas.viewer;
-    for (slot, filter, kind, key) in tabs.into_iter().filter(|t| may_list(viewer, t.1)) {
+    for (slot, filter, kind, key) in tabs.into_iter().filter(|t| may_list(Some(viewer), t.1)) {
         let mut icon = Icon::new(kind, canvas.markup(key, &[]));
         icon.glint = filter == shown;
         let hint = if icon.glint {
@@ -131,7 +75,7 @@ fn tabs(canvas: &mut Canvas<'_>, shown: Filter) -> Result<()> {
 }
 
 pub fn draw(canvas: &mut Canvas<'_>, filter: Filter, page: usize) -> Result<String> {
-    let all = listed(canvas, filter)?;
+    let all = view::listed(canvas.core, Some(canvas.viewer), filter)?;
     let count = all.len();
     let pages = count.div_ceil(LIST).max(1);
     let page = page.min(pages - 1);

@@ -4,6 +4,7 @@ use soulshale_plugin::Result;
 
 use super::Screen;
 use super::draw::{Canvas, INFO, Icon, LIST, SUBJECT};
+use crate::actions::view::liftable;
 use crate::actions::{self, Target};
 use crate::core::now;
 use crate::logic::book::{Kind, Punishment};
@@ -72,11 +73,9 @@ pub fn draw(canvas: &mut Canvas<'_>, target: &Target, page: usize) -> Result<Str
     }
     let pages = all.len().div_ceil(LIST).max(1);
     let page = page.min(pages - 1);
-    let at = now();
     let shown = all.iter().rev().skip(page * LIST).take(LIST);
     for (slot, p) in (0..).zip(shown) {
-        let right = format!("un{}", actions::node(p.kind));
-        let lift = p.is_active(at) && actions::may(Some(canvas.viewer), &right);
+        let lift = liftable(Some(canvas.viewer), p);
         let icon = entry(canvas, p, lift);
         // Lifting a ban, mute or timeout ends all of that kind; a warning only itself.
         let id = (p.kind == Kind::Warning).then_some(p.id);

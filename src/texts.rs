@@ -70,6 +70,13 @@ impl Texts {
         (Texts { tables, language }, problems)
     }
 
+    /// The languages there are, in order.
+    pub fn languages(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.tables.keys().cloned().collect();
+        names.sort();
+        names
+    }
+
     /// The pattern of a key for a client language: that language, another of the same family
     /// (`de_at` reads `de_de`), the configured one, English.
     pub fn get<'a>(&'a self, locale: Option<&str>, key: &'a str) -> &'a str {

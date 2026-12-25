@@ -4,6 +4,7 @@
 mod lift;
 mod notify;
 mod punish;
+pub mod view;
 
 use soulshale_plugin::{Player, Uuid, warn};
 
@@ -14,6 +15,7 @@ use crate::logic::duration::Length;
 
 pub use lift::lift;
 pub use punish::{Request, punish};
+pub use view::Filter;
 
 /// The name of the console and of punishments without a moderator of their own.
 pub const CONSOLE: &str = "Console";
@@ -98,6 +100,22 @@ enum Value {
 }
 
 impl Refusal {
+    /// The message key and the values of its slots; `span` writes seconds.
+    fn filled(
+        self,
+        player: &str,
+        span: impl Fn(u64) -> String,
+    ) -> (&'static str, Vec<(&'static str, String)>) {
+        let (key, value) = self.message();
+        let value = value.map(|value| match value {
+            Value::Number(name, n) => (name, n.to_string()),
+            Value::Time(name, seconds) => (name, span(seconds)),
+        });
+        let mut values = vec![("player", player.to_owned())];
+        values.extend(value);
+        (key, values)
+    }
+
     /// The message key and its value.
     fn message(self) -> (&'static str, Option<Value>) {
         let max = |seconds| Some(Value::Time("max", seconds));
@@ -133,15 +151,20 @@ pub fn offered(settings: &Settings, who: Option<Uuid>, kind: Kind) -> Vec<Length
 impl crate::core::Core {
     /// Tells a moderator why nothing was done.
     pub fn refuse(&self, reader: Option<Uuid>, why: Refusal, player: &str) {
-        let (key, value) = why.message();
-        let value = value.map(|value| match value {
-            Value::Number(name, n) => (name, n.to_string()),
-            Value::Time(name, seconds) => (name, self.span(reader, seconds)),
-        });
-        let mut values = vec![("player", player)];
-        values.extend(value.iter().map(|(n, v)| (*n, v.as_str())));
+        let (key, values) = why.filled(player, |seconds| self.span(reader, seconds));
+        let values: Vec<(&str, &str)> = values.iter().map(|(n, v)| (*n, v.as_str())).collect();
         self.say(reader, key, &values);
         self.cue(reader, Cue::Refused);
+    }
+
+    /// Why nothing was done, as plain words of a language: for the web page.
+    pub fn refusal_in(&self, locale: &str, why: Refusal, player: &str) -> String {
+        let (key, values) = why.filled(player, |seconds| self.span_in(Some(locale), seconds));
+        let values: Vec<(&str, &str)> = values.iter().map(|(n, v)| (*n, v.as_str())).collect();
+        crate::logic::template::plain(&crate::logic::template::fill(
+            &self.word_in(Some(locale), key),
+            &values,
+        ))
     }
 }
 

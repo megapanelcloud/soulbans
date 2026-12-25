@@ -15,6 +15,7 @@ mod protection;
 mod storage;
 mod texts;
 mod vanilla;
+mod web;
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -30,6 +31,7 @@ const TAKE_OVER_PERIOD: u64 = 100;
 
 struct SoulBans {
     core: Arc<Core>,
+    web: web::State,
 }
 
 /// Keeps the server's ban list in step and writes what is still queued.
@@ -48,7 +50,11 @@ impl ConcurrentPlugin for SoulBans {
         commands::register(load)?;
         events::register(load)?;
         placeholders::register(&core)?;
-        Ok(SoulBans { core })
+        web::register(load)?;
+        Ok(SoulBans {
+            core,
+            web: web::State::default(),
+        })
     }
 
     fn enable(&self, _ctx: &Ctx<'_>) -> Result<()> {
