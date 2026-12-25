@@ -1,4 +1,5 @@
-//! `/soulbans`: reload and recover, and the commands that take the place of the server's.
+//! `/soulbans`: the editor, reload and recover, and the commands that take the place of the
+//! server's.
 
 use std::sync::Arc;
 
@@ -25,6 +26,11 @@ fn reload(this: &SoulBans, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i32> {
     Ok(1)
 }
 
+/// A one-time link to SoulBans in the browser, with the rights of who asks.
+fn editor(_: &SoulBans, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i32> {
+    Ok(i32::from(soul2web_api::send_editor(inv, "/")?))
+}
+
 fn recover(this: &SoulBans, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i32> {
     if !trusted(inv) {
         return Ok(0);
@@ -48,6 +54,11 @@ pub fn register(load: &mut Load<SoulBans, Concurrent>) -> Result<()> {
         Node::literal("soulbans")
             .executes(help::help)
             .then(Node::literal("help").executes(help::help))
+            .then(
+                Node::literal("editor")
+                    .requires("soulbans.menu")
+                    .executes(editor),
+            )
             .then(admin("reload").executes(reload))
             .then(admin("recover").executes(recover))
             .then(delete::command())

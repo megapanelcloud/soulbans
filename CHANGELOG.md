@@ -11,6 +11,8 @@ Needs Soulshale `v0.1.0-beta.39+mc26.4.1` or newer. In the game everything is as
   same rights and limits as in the game. Moderators have to be in the game while they use it.
   The page shares Soul2Web's look, light and dark: what can be done to a player is one list with
   penalties in red, and each is confirmed in a dialog.
+  `/soulbans editor` sends a one-time link that opens SoulBans and nothing else. Without Soul2Web
+  the log says that it has to be installed.
 - The settings of `config.toml` as a web form for `soulbans.admin`. A save keeps your comments,
   your own keys in warning steps, the line ends and the file rights. Comments inside a step you
   remove and at the end of the line of a removed entry go with it.

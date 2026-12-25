@@ -176,6 +176,7 @@
   "help.history": "<white>/history \\<Spieler> [Seite]</white> <gray>Alles Gespeicherte</gray>",
   "help.banlist": "<white>/banlist [Seite]</white> <gray>Aktive Banns</gray>",
   "help.punish": "<white>/punish [Spieler]</white> <gray>Menü öffnen</gray>",
+  "help.editor": "<white>/soulbans editor</white> <gray>SoulBans im Browser öffnen</gray>",
   "help.reload": "<white>/soulbans reload</white> <gray>Config und Texte neu lesen</gray>",
   "help.recover": "<white>/soulbans recover</white> <gray>Mit beschädigten Daten weitermachen</gray>",
   "help.deletehistory": "<white>/soulbans deletehistory \\<Spieler></white> <gray>Verlauf löschen</gray>",

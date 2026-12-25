@@ -9,7 +9,7 @@ use crate::logic::template;
 use crate::messages;
 
 /// Text, right and what a click types.
-const ENTRIES: [(&str, &str, &str); 15] = [
+const ENTRIES: [(&str, &str, &str); 16] = [
     ("help.ban", "ban", "/ban "),
     ("help.unban", "unban", "/unban "),
     ("help.kick", "kick", "/kick "),
@@ -22,6 +22,7 @@ const ENTRIES: [(&str, &str, &str); 15] = [
     ("help.history", "history", "/history "),
     ("help.banlist", "banlist", "/banlist"),
     ("help.punish", "menu", "/punish"),
+    ("help.editor", "menu", "/soulbans editor"),
     ("help.reload", "admin", "/soulbans reload"),
     ("help.recover", "admin", "/soulbans recover"),
     ("help.deletehistory", "admin", "/soulbans deletehistory "),

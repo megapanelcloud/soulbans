@@ -83,7 +83,11 @@ pub fn list(this: &SoulBans, visitor: Visitor, request: &Request) -> Result<Resp
             Value::Object(entry)
         })
         .collect();
-    let me = visitor.who.and_then(|who| Player::new(who).name().ok());
+    // Also the console is shown who it is.
+    let me = match visitor.who {
+        Some(who) => Player::new(who).name().ok(),
+        None => Some(core.word_in(Some(visitor.locale), "console")),
+    };
     Ok(answer(
         200,
         &json!({

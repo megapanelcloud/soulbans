@@ -69,7 +69,8 @@ the texts are not in the form.
 
 What you did not change stays: comments, other keys and tables, the line ends (also Windows) and
 the rights of the file. A list entry that stays keeps the comments above it and at the end of its
-line, a warning step that stays keeps its whole `[[escalation]]` block, keys of your own included.
+line, a warning step that stays keeps its whole `[[escalation]]` block, keys of your own and
+`[escalation.…]` tables below it included.
 
 What goes when you remove something:
 
@@ -78,9 +79,16 @@ What goes when you remove something:
 - Of a removed list entry, the comment at the end of its line.
 - Comments on their own lines above a removed step or entry stay, above what follows.
 
+A save also changes a few things about how the file is written:
+
+- Warning steps written as one list, `escalation = [{ … }]`, are rewritten as `[[escalation]]`
+  blocks. Keys of your own inside that list and comments in and behind it are lost.
+- A file that mixes Windows and Unix line ends gets Windows line ends throughout.
+- A byte order mark (BOM) at the start of the file is dropped.
+
 A step counts as the same one if it has the same number of warnings, otherwise the same
 punishment, otherwise the same place in the list. An edited list entry keeps the comments of its
-place. Steps that are not written as `[[escalation]]` blocks are rewritten as blocks.
+place.
 
 ## Texts
 

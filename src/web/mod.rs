@@ -109,5 +109,7 @@ pub fn register(load: &mut Load<SoulBans, Concurrent>) -> Result<()> {
         .file("app.js", include_bytes!("../../web/app.js"))
         .http(route)
         .max_body(4096)
+        // `/soulbans editor`.
+        .needs_soul2web("0.2.0")
         .register()
 }

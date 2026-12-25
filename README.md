@@ -47,7 +47,8 @@ No IP bans and no stored IP addresses.
 
 With [Soul2Web](https://github.com/megapanelcloud/soul2web) on the server, moderators can also
 work in a web browser, on a computer or a phone, light or dark, in English or German. Without it,
-SoulBans works the same in the game.
+SoulBans works the same in the game: only the web interface is missing, the log says once that
+Soul2Web has to be installed, and `/soulbans editor` tells the player.
 
 - The players who are online, banned or silenced, and a search by name, also for players who are
   away or were never on the server.
@@ -66,9 +67,12 @@ SoulBans works the same in the game.
 
 **Set up:** put [Soul2Web](https://github.com/megapanelcloud/soul2web) 0.2.0 or newer into
 `plugins/` next to SoulBans and restart. Give your moderators `soul2web.use` and `soulbans.menu`,
-plus the rights of what they may do (operators have all of them). `/web` in the game sends a link;
-open it and choose SoulBans. Soul2Web's documentation says how to make the page reachable from
-other computers.
+plus the rights of what they may do (operators have all of them).
+
+**Open it:** `/soulbans editor`, in the game or the console, sends a link that works once and
+opens SoulBans and nothing else, with the rights of who asked; a new one ends the old one, and the
+game says when it was opened. `/web` opens all of Soul2Web instead. Soul2Web's documentation says
+how to make the page reachable from other computers.
 
 **The rules are those of the game.** The server checks every request for the same rights and
 limits as the commands and the menu: `moderator-max-duration`, `soulbans.unlimited`,
@@ -77,12 +81,13 @@ and others are told as usual.
 
 - **Moderators have to be in the game while they use the page.** The server does not know the
   rights of a player who is away, so the page refuses them, even while Soul2Web still has them
-  logged in. A link from the console (`web`) has every right and counts as the console.
+  logged in. A link from the console (`soulbans editor` or `web`) has every right and counts as
+  the console.
 - **Settings** can be changed by the console and by players with `soulbans.admin`.
 - Players hidden by a vanish plugin are not shown as online to those who cannot see them.
 - A search for a name the server never saw asks the account service. So that nobody can use up
-  what the server may ask there, one user can do that every three seconds, two at once and twenty
-  a minute in all.
+  what the server may ask there, one user can do that once at a time, every three seconds and
+  eight times a minute; all users together two at once and twenty a minute.
 - Reasons are chosen from `menu.reasons`; a text of your own needs the commands.
 - Deleting a history stays in the game and the console (`/soulbans deletehistory`).
 
@@ -124,6 +129,7 @@ optional.
 | `/banlist [page]` | Bans in force | `soulbans.banlist` |
 | `/punish [player]` | The menu | `soulbans.menu` |
 | `/soulbans`, `/soulbans help` | The commands you may use | any of these rights |
+| `/soulbans editor` | A one-time link to [SoulBans in the browser](#in-the-browser) | `soulbans.menu` and `soul2web.use` |
 | `/soulbans reload` | Read `config.toml` and `lang/` anew | `soulbans.admin` |
 | `/soulbans recover` | Continue with damaged records, see [docs/DATA.md](docs/DATA.md) | `soulbans.admin` |
 | `/soulbans deletehistory <player> [confirm]` | Delete a player's history for good. Without `confirm` it only says what would go. Punishments in force stay, see [docs/DATA.md](docs/DATA.md#deleting-a-players-history) | `soulbans.admin` |

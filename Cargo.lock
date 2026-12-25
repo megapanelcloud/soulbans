@@ -109,7 +109,7 @@ dependencies = [
 [[package]]
 name = "soul2web-api"
 version = "0.2.0"
-source = "git+https://github.com/megapanelcloud/soul2web?rev=0ffe27abbd655b3c594fc15df262968e9209c5a9#0ffe27abbd655b3c594fc15df262968e9209c5a9"
+source = "git+https://github.com/megapanelcloud/soul2web?rev=dcf4d389cb9e87c9ce679155de079cd2a4cad9a2#dcf4d389cb9e87c9ce679155de079cd2a4cad9a2"
 dependencies = [
  "soulshale-plugin",
 ]
