@@ -171,6 +171,24 @@ fn a_step_that_stays_keeps_its_block() {
 }
 
 #[test]
+fn tables_below_a_step_stay_with_it() {
+    let own = "note = \"mine\"\n\n[escalation.extra]\nwhy = \"spam\"\n";
+    let text = STEPS.replace("note = \"mine\"\n", own);
+    let three = step(3, Escalation::Timeout, "1h");
+    let five = step(5, Escalation::Ban, "1d");
+    let same = set_steps(&text, &[three.clone(), five.clone()]).unwrap();
+    assert_eq!(same, text);
+    let kick = step(2, Escalation::Kick, "");
+    let added = set_steps(&text, &[kick, three, five]).unwrap();
+    let after = added.split("warnings = 3").nth(1).unwrap();
+    let block = after.split("[[escalation]]").next().unwrap();
+    assert!(
+        block.contains("[escalation.extra]\nwhy = \"spam\""),
+        "{added}"
+    );
+}
+
+#[test]
 fn removed_steps_leave_the_comments_above_them() {
     let three = step(3, Escalation::Timeout, "1h");
     let five = step(5, Escalation::Ban, "1d");

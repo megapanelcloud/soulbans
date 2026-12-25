@@ -32,11 +32,11 @@ pub enum Failed {
 }
 
 /// Counts a lookup as running until its thread is done, even when nobody waits any longer.
-struct Running(Arc<Mutex<Lookups>>);
+struct Running(Arc<Mutex<Lookups>>, u128);
 
 impl Drop for Running {
     fn drop(&mut self) {
-        lock(&self.0).end();
+        lock(&self.0).end(self.1);
     }
 }
 
@@ -45,7 +45,7 @@ pub fn account(this: &SoulBans, user: u128, name: &str) -> Result<Target, Failed
     if !lock(&this.web.lookups).start(user, Instant::now()) {
         return Err(Failed::Busy);
     }
-    let running = Running(Arc::clone(&this.web.lookups));
+    let running = Running(Arc::clone(&this.web.lookups), user);
     let (send, receive) = mpsc::channel();
     let asked = name.to_owned();
     let spawned = thread::Builder::new()

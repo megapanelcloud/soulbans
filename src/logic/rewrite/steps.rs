@@ -113,6 +113,19 @@ fn prefix(table: &Table) -> &str {
         .unwrap_or_default()
 }
 
+/// Puts a block and the tables below it (`[escalation.x]`) in one place, so that they are
+/// written right after their own step.
+fn put_at(table: &mut Table, position: Option<isize>) {
+    table.set_position(position);
+    for (_, item) in table.iter_mut() {
+        match item {
+            Item::Table(inner) => put_at(inner, position),
+            Item::ArrayOfTables(all) => all.iter_mut().for_each(|t| put_at(t, position)),
+            _ => {}
+        }
+    }
+}
+
 /// The new blocks, and the comments above removed ones that have no block left to go to.
 ///
 /// What stands above the first block is the heading of all steps and stays at the top. A
@@ -144,7 +157,7 @@ fn blocks(old: &[Table], steps: &[Said]) -> (Vec<Table>, String) {
             (_, false) => "\n".to_owned(),
         };
         table.decor_mut().set_prefix(text);
-        table.set_position(position);
+        put_at(&mut table, position);
         tables.push(table);
     }
     if tables.is_empty() {
