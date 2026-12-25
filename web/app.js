@@ -286,8 +286,8 @@ function punishSection(player) {
 function entry(player, item) {
   return el("li", { class: item.active ? "entry active" : "entry" },
     el("div", { class: "head" },
-      el("b", {}, "#" + item.id + " " + item.label),
-      el("span", { class: item.active ? "pill warn" : "pill" }, item.state),
+      el("div", { class: "what" }, el("b", {}, "#" + item.id + " " + item.label),
+        el("span", { class: item.active ? "pill warn" : "pill" }, item.state)),
       item.lift && el("button", {
         class: "quiet",
         onclick: () => liftDialog(player, item.kind, item.label, item.kind === "warning" ? item.id : null),

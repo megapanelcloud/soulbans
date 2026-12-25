@@ -44,10 +44,10 @@ section { margin-bottom: 1.75rem; }
 .next { margin-top: 1.75rem; }
 
 .group > li.entry { display: block; overflow-wrap: anywhere; }
-.entry .head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
-  gap: .25rem .625rem; }
-.entry .head .pill { justify-self: start; }
-.entry .head button { grid-column: 3; grid-row: 1; }
+/* The button moves below when the title and its state need the whole line. */
+.entry .head, .entry .what { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; }
+.entry .what { flex: 1 1 12rem; min-width: 0; }
+.entry .head button { margin-left: auto; }
 
 /* The dialog's "What it will be". */
 .summary { background: var(--fill); border-radius: .75rem; padding: .625rem .875rem;
@@ -63,7 +63,4 @@ dialog .buttons button { white-space: normal; }
   .group .player { flex-wrap: wrap; }
   .group .player.disclosure::after { position: absolute; right: 1rem; top: 1.4rem; }
   .group .player .who { padding-right: 1.5rem; }
-  .entry .head { grid-template-columns: minmax(0, 1fr) auto; }
-  .entry .head .pill { grid-column: 1; grid-row: 2; }
-  .entry .head button { grid-column: 2; grid-row: 1 / span 2; }
 }
