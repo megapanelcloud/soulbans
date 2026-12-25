@@ -3,9 +3,9 @@
 Both `config.toml` and `lang/` are in `plugins/soulbans/` and are written on the first start.
 Apply changes with `/soulbans reload`.
 
-With [Soul2Web](https://github.com/megapanelcloud/soul2web) the settings can also be changed in
-the browser, by the console and by players with `soulbans.admin` who are in the game, see
-[Saving from the browser](#saving-from-the-browser).
+With [Soul2Web](https://github.com/megapanelcloud/soul2web) 0.2.0 or newer the settings can also
+be changed in the browser, by the console and by players with `soulbans.admin` who are in the game,
+see [Saving from the browser](#saving-from-the-browser). Without Soul2Web, SoulBans runs normally.
 
 A wrong value never stops the plugin, since bans have to hold: it is named in the log and the
 default is used. A `config.toml` that cannot be read at all keeps the settings in force on reload,
@@ -33,6 +33,9 @@ A first word of a command that starts with a number and is no duration, such as 
 | `muted-anvils` | `true` | Give silenced players no anvil result under a new name |
 | `sounds` | `true` | Short sounds for menu clicks, carried out and refused actions, and punished players |
 | `titles` | `true` | A title on the screen of somebody who is warned or silenced |
+
+An existing `config.toml` keeps its list of `muted-commands`: if it is older than 0.2.0, add
+`"lockblock", "lb"` by hand.
 
 ### Warning steps
 

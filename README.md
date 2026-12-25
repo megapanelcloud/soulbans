@@ -45,10 +45,10 @@ No IP bans and no stored IP addresses.
 
 ## In the browser
 
-With [Soul2Web](https://github.com/megapanelcloud/soul2web) on the server, moderators can also
-work in a web browser, on a computer or a phone, light or dark, in English or German. Without it,
-SoulBans works the same in the game: only the web interface is missing, the log says once that
-Soul2Web has to be installed, and `/soulbans editor` tells the player.
+With [Soul2Web](https://github.com/megapanelcloud/soul2web) 0.2.0 or newer on the server,
+moderators can also work in a web browser, on a computer or a phone, light or dark, in English or
+German. Without it, SoulBans runs normally: only the web interface is missing, the log says once
+that Soul2Web has to be installed, and `/soulbans editor` tells the player.
 
 - The players who are online, banned or silenced, and a search by name, also for players who are
   away or were never on the server.
@@ -62,9 +62,11 @@ Soul2Web has to be installed, and `/soulbans editor` tells the player.
 |---|---|
 | ![The list of players on the web page](docs/images/web-players.png) | ![What is in force for a player and their history](docs/images/web-player.png) |
 
-| A ban | On a phone, in German |
+| A ban | The settings |
 |---|---|
-| ![Choosing duration and reason of a ban](docs/images/web-ban.png) | <img src="docs/images/web-phone.png" alt="A player on a phone, dark and in German" width="260"> |
+| ![Choosing duration and reason of a ban](docs/images/web-ban.png) | ![The settings of config.toml as a form](docs/images/web-settings.png) |
+
+<img src="docs/images/web-phone.png" alt="A player on a phone, dark and in German" width="260">
 
 **Set up:** put [Soul2Web](https://github.com/megapanelcloud/soul2web) 0.2.0 or newer into
 `plugins/` next to SoulBans and restart. Give your moderators `soul2web.use` and `soulbans.menu`,
@@ -99,9 +101,10 @@ and others are told as usual.
 2. Restart the server.
 3. Give your moderators their rights (operators have all of them).
 
-**Updating:** update Soulshale to beta.39 first, then replace the old `.soul` file and restart. Bans given with 0.1.0 are copied to the
-server's ban list after that start, 200 every five seconds. Your `config.toml` stays as it is; if it is older than 0.2.0, add `"lockblock", "lb"` to
-`muted-commands`. Texts you changed in `lang/` stay, the rest follows the new release, see
+**Updating:** update Soulshale to beta.39 first, then replace the old `.soul` file and restart.
+Bans given with 0.1.0 are copied to the server's ban list after that start, 200 every five seconds.
+Your `config.toml` stays as it is: if it is older than 0.2.0, add `"lockblock", "lb"` to
+`muted-commands` by hand. Texts you changed in `lang/` stay, the rest follows the new release, see
 [docs/CONFIGURATION.md](docs/CONFIGURATION.md#texts).
 After an update from 0.1.3 or older, staff with `soulbans.exempt` are protected while away once each has
 joined.
@@ -151,8 +154,8 @@ records and one set of rules. The server's own commands stay as `/minecraft:ban`
   `/unban` or `/pardon`**: a ban removed from the server's list alone is put back.
 - `/ban-ip`, `/pardon-ip` and `/banlist ips` stay Minecraft's. `/ban-ip` with a player's name
   also kicks a protected player; grant `minecraft.command.ban-ip` with that in mind.
-- Command blocks cannot ban or kick: `ban`, `kick`, `minecraft:ban` and `minecraft:kick` in a
-  command block have no effect.
+- Command blocks cannot ban or kick: on Soulshale beta.39 with its default settings, `ban`,
+  `kick`, `minecraft:ban` and `minecraft:kick` in a command block have no effect.
 - Commands run through `/execute` or functions are not handed over. `/execute run ban` still
   reaches SoulBans, `/execute run minecraft:ban` and `minecraft:kick` do not. A moderator with
   `minecraft.command.execute` and `minecraft.command.kick` or `.ban` can therefore get past

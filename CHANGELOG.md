@@ -4,7 +4,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## 0.3.0
 
-Needs Soulshale `v0.1.0-beta.39+mc26.4.1` or newer. In the game everything is as in 0.2.0.
+Needs Soulshale `v0.1.0-beta.39+mc26.4.1` or newer. In the game SoulBans works as in 0.2.0.
 
 - Moderation in the browser with [Soul2Web](https://github.com/megapanelcloud/soul2web) 0.2.0 or
   newer, which is optional: player lists and search, histories, punishing and lifting with the
@@ -12,11 +12,16 @@ Needs Soulshale `v0.1.0-beta.39+mc26.4.1` or newer. In the game everything is as
   The page shares Soul2Web's look, light and dark: what can be done to a player is one list with
   penalties in red, and each is confirmed in a dialog.
   `/soulbans editor` sends a one-time link that opens SoulBans and nothing else. Without Soul2Web
-  the log says that it has to be installed.
+  SoulBans runs normally, and the log says that it has to be installed for the web page.
 - The settings of `config.toml` as a web form for `soulbans.admin`. The moderation page leads there
   with **Settings** at the top. A save keeps your comments, your own keys in warning steps, the
   line ends and the file rights. Comments inside a step you remove and at the end of the line of a
   removed entry go with it.
+- On Soulshale beta.39 with its default settings, command blocks cannot ban or kick: `ban`,
+  `kick`, `minecraft:ban` and `minecraft:kick` in a command block have no effect.
+
+Updating: an existing `config.toml` keeps its `muted-commands`. If it is older than 0.2.0, add
+`"lockblock", "lb"` by hand.
 
 ## 0.2.0
 
