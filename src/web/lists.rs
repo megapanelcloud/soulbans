@@ -7,6 +7,7 @@ use soul2web_api::{Request, Response};
 use soulshale_plugin::{Player, Result, Uuid};
 
 use super::lookup::{self, Failed};
+use super::settings::may_change;
 use super::{Visitor, answer, refused};
 use crate::SoulBans;
 use crate::actions::view::{self, Standing};
@@ -92,6 +93,7 @@ pub fn list(this: &SoulBans, visitor: Visitor, request: &Request) -> Result<Resp
         200,
         &json!({
             "me": me,
+            "settings": may_change(visitor),
             "banned": view::may_list(visitor.who, Filter::Banned),
             "silenced": view::may_list(visitor.who, Filter::Silenced),
             "total": all.len(),

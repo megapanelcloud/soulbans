@@ -5,6 +5,7 @@ use soul2web_api::{Request, Response};
 use soulshale_plugin::{OfflinePlayer, Player, Uuid};
 
 use super::lists::{fields, standing};
+use super::settings::may_change;
 use super::{Visitor, answer, refused};
 use crate::SoulBans;
 use crate::actions::view::{self, Locked, PUNISHMENTS};
@@ -134,6 +135,7 @@ pub fn detail(this: &SoulBans, visitor: Visitor, request: &Request) -> Response 
     let number = request.query("page").and_then(|p| p.parse().ok());
     let mut body = standing(core, visitor, who.uuid);
     body.extend(fields([
+        ("settings", json!(may_change(visitor))),
         ("uuid", json!(uuid_text::format(who.uuid.to_u128()))),
         ("name", json!(who.name)),
         ("online", json!(online)),

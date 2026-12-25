@@ -3,7 +3,7 @@
 // server's lang/ files.
 const TEXTS = {
   en: {
-    online: "Online", banned: "Banned", silenced: "Silenced",
+    online: "Online", banned: "Banned", silenced: "Silenced", settings: "Settings",
     search: "Filter by name", find: "Find player",
     empty_online: "Nobody is online.", empty_banned: "Nobody is banned.",
     empty_silenced: "Nobody is silenced.", empty_search: "No name in this list matches. “Find player” looks up an exact name, also of players who are offline.",
@@ -36,7 +36,7 @@ const TEXTS = {
     title_rights: "No access", title_failed: "That did not work",
   },
   de: {
-    online: "Online", banned: "Gebannt", silenced: "Stumm",
+    online: "Online", banned: "Gebannt", silenced: "Stumm", settings: "Einstellungen",
     search: "Nach Name filtern", find: "Spieler suchen",
     empty_online: "Niemand ist online.", empty_banned: "Niemand ist gebannt.",
     empty_silenced: "Niemand ist stummgeschaltet.", empty_search: "Kein Name in dieser Liste passt. „Spieler suchen“ schlägt einen genauen Namen nach, auch von Spielern, die offline sind.",

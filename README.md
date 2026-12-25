@@ -55,7 +55,8 @@ Soul2Web has to be installed, and `/soulbans editor` tells the player.
 - Per player what is in force and the whole history.
 - Punishing with the durations and reasons of the menu, lifting after a question.
 - A form for the settings of `config.toml`. It changes what you change and keeps your comments,
-  see [docs/CONFIGURATION.md](docs/CONFIGURATION.md#saving-from-the-browser).
+  see [docs/CONFIGURATION.md](docs/CONFIGURATION.md#saving-from-the-browser). Whoever may change
+  them finds **Settings** at the top of the page.
 
 | Players | One player |
 |---|---|

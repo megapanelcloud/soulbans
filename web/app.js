@@ -63,6 +63,7 @@ function notice(text, title, retry) {
     retry ? el("button", { class: "quiet", onclick: retry }, T.retry) : null].filter(Boolean) : []));
   $("notice").hidden = !text;
   if (text) {
+    $("settings").hidden = true;
     $("list-view").hidden = true;
     $("player-view").hidden = true;
   }
@@ -157,6 +158,7 @@ async function showList() {
   $("player-view").hidden = true;
   $("list-view").hidden = false;
   $("me").textContent = data.me || "";
+  $("settings").hidden = !data.settings;
   state.page = data.page;
   tabs(data);
   const empty = state.q ? T.empty_search : T["empty_" + state.list];
@@ -322,6 +324,7 @@ async function showPlayer() {
   }
   const player = answer.data;
   notice("");
+  $("settings").hidden = !player.settings;
   $("list-view").hidden = true;
   $("player-view").hidden = false;
   $("person").replaceChildren(avatar(player.name), el("span", { class: "who" },
@@ -356,6 +359,7 @@ function refresh() {
 $("q").placeholder = T.search;
 $("q").setAttribute("aria-label", T.search);
 $("find").textContent = T.find;
+$("settings").textContent = T.settings;
 $("back").textContent = T.back;
 $("loading").textContent = T.loading;
 $("back").addEventListener("click", (event) => { event.preventDefault(); location.hash = "list=" + state.list; });

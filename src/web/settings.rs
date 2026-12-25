@@ -14,11 +14,14 @@ use crate::storage::files;
 
 const NAME: &str = "config.toml";
 
+/// Whether somebody who may see the page may also change the settings.
+pub fn may_change(visitor: Visitor) -> bool {
+    actions::may(visitor.who, "admin")
+}
+
 /// The administrator behind a settings request, if they may change settings.
 fn admin(user: &User) -> Option<Visitor> {
-    visitor(Some(user), "en_us")
-        .ok()
-        .filter(|v| actions::may(v.who, "admin"))
+    visitor(Some(user), "en_us").ok().filter(|v| may_change(*v))
 }
 
 fn read(this: &SoulBans) -> Result<String, String> {
